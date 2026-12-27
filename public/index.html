@@ -344,6 +344,15 @@
               <label for="musicVol">Music Volume: <span id="musicVolLabel" class="mono">45%</span></label>
               <input id="musicVol" type="range" min="0" max="100" value="45" style="width:100%;" />
             </div>
+            <div class="field">
+              <label for="captionStyleSelect">Caption Style</label>
+              <select id="captionStyleSelect" class="select">
+                <option value="pop">Word-by-Word Pop (Viral White)</option>
+                <option value="yellow">Pinoy Yellow Outlined</option>
+                <option value="white">Viral White Outlined</option>
+                <option value="box">Classic Dark Box</option>
+              </select>
+            </div>
             <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
               <label class="toggle-row"><span>Auto-Captions Overlay</span><input id="captionsToggle" type="checkbox" checked /></label>
               <label class="toggle-row"><span>Native SFX &amp; Ambience</span><input id="sfxToggle" type="checkbox" checked /></label>
@@ -438,6 +447,34 @@
                   <button type="button" class="btn insert-anchor-btn" data-anchor="Nova, sleek floating minimalist geometric orb drone with matte white shell and glowing soft cyan lens ring, gentle bobbing motion">Insert Anchor</button>
                 </div>
                 <span class="sub">Playful floating orb for transitions, visual callouts, and brand bumpers.</span>
+              </div>
+            </div>
+
+            <div style="border-top:1px solid var(--border);padding-top:12px;">
+              <h2>Upgraded Viral Reel Templates</h2>
+              <p class="sub">High-retention animation concepts inspired by top Pinoy &amp; AI Reels—upgraded with cinematic lighting and stronger storytelling.</p>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <div class="item-box">
+                <div>
+                  <strong style="font-size:12px;display:block;">Pinoy Heartfelt Twist (9:16)</strong>
+                  <span class="sub">Warm sari-sari store drama with an emotional twist &amp; yellow outlined captions.</span>
+                </div>
+                <button type="button" class="btn btn-primary load-template-btn" data-template="pinoy-twist">Load</button>
+              </div>
+              <div class="item-box">
+                <div>
+                  <strong style="font-size:12px;display:block;">Everyday Comedy Skit (9:16)</strong>
+                  <span class="sub">Fast relatable gag (1% battery / jeepney commute) with word-by-word pop captions.</span>
+                </div>
+                <button type="button" class="btn btn-primary load-template-btn" data-template="comedy-skit">Load</button>
+              </div>
+              <div class="item-box">
+                <div>
+                  <strong style="font-size:12px;display:block;">6-Step Upgrade Showcase (9:16)</strong>
+                  <span class="sub">Before/after progression with live 1/6–6/6 step bar &amp; comment CTA.</span>
+                </div>
+                <button type="button" class="btn btn-primary load-template-btn" data-template="step-showcase">Load</button>
               </div>
             </div>
           </div>
@@ -657,6 +694,7 @@
       document.getElementById('musicVol').value = proj.musicVol;
       document.getElementById('musicVolLabel').textContent = `${proj.musicVol}%`;
       document.getElementById('captionsToggle').checked = proj.captionsEnabled;
+      document.getElementById('captionStyleSelect').value = proj.captionStyle || 'pop';
       document.getElementById('sfxToggle').checked = proj.sfxEnabled;
       document.getElementById('duckToggle').checked = proj.duckEnabled;
       const scrubber = document.getElementById('scrubber');
@@ -870,12 +908,63 @@
         ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = '500 13px sans-serif';
         ctx.fillText(scene.style, w / 2, h * 0.47 + 26);
       }
+      const stepMatch = String(scene.title || '').match(/^(\d+)\s*\/\s*(\d+)/);
+      if (stepMatch) {
+        const curStep = Math.max(1, Number(stepMatch[1]));
+        const totalSteps = Math.max(curStep, Number(stepMatch[2]));
+        const segGap = 4;
+        const barW = w - 32;
+        const segW = (barW - segGap * (totalSteps - 1)) / totalSteps;
+        for (let k = 0; k < totalSteps; k++) {
+          ctx.fillStyle = k < curStep ? '#facc15' : 'rgba(255,255,255,0.28)';
+          ctx.fillRect(16 + k * (segW + segGap), 52, segW, 6);
+        }
+      }
       if (proj.captionsEnabled && scene.voiceover) {
-        ctx.font = '600 14px sans-serif';
-        const lines = wrapText(scene.voiceover, w - 72);
-        const boxH = lines.length * 20 + 18, boxY = h - boxH - 18;
-        ctx.fillStyle = 'rgba(0,0,0,0.68)'; ctx.fillRect(24, boxY, w - 48, boxH);
-        ctx.fillStyle = '#fff'; lines.forEach((ln, i) => ctx.fillText(ln, w / 2, boxY + 23 + i * 20));
+        const capStyle = proj.captionStyle || 'pop';
+        if (capStyle === 'box') {
+          ctx.font = '600 14px sans-serif';
+          const lines = wrapText(scene.voiceover, w - 72);
+          const boxH = lines.length * 20 + 18, boxY = h - boxH - 18;
+          ctx.fillStyle = 'rgba(0,0,0,0.68)'; ctx.fillRect(24, boxY, w - 48, boxH);
+          ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+          lines.forEach((ln, i) => ctx.fillText(ln, w / 2, boxY + 23 + i * 20));
+        } else {
+          const fontSize = Math.max(17, Math.round(w * 0.052));
+          ctx.font = `900 ${fontSize}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = 'rgba(0,0,0,0.92)';
+          ctx.lineWidth = Math.max(5, Math.round(fontSize * 0.28));
+          if (capStyle === 'pop') {
+            const words = String(scene.voiceover).trim().split(/\s+/).filter(Boolean);
+            const activeIdx = Math.min(words.length - 1, Math.floor(progress * words.length));
+            const chunkStart = Math.max(0, Math.floor(activeIdx / 3) * 3);
+            const chunk = words.slice(chunkStart, chunkStart + 3);
+            const y = h * 0.80;
+            const totalText = chunk.join(' ');
+            let cursorX = w / 2 - ctx.measureText(totalText).width / 2;
+            ctx.textAlign = 'left';
+            chunk.forEach((word, wi) => {
+              const isAct = (chunkStart + wi) === activeIdx;
+              const ww = ctx.measureText(word + ' ').width;
+              ctx.strokeText(word, cursorX, y);
+              ctx.fillStyle = isAct ? '#facc15' : '#ffffff';
+              ctx.fillText(word, cursorX, y);
+              cursorX += ww;
+            });
+            ctx.textAlign = 'center';
+          } else {
+            const lines = wrapText(scene.voiceover.toUpperCase(), w - 56);
+            const lineH = fontSize + 7;
+            const startY = h - 38 - (lines.length - 1) * lineH;
+            ctx.fillStyle = capStyle === 'yellow' ? '#facc15' : '#ffffff';
+            lines.forEach((ln, i) => {
+              ctx.strokeText(ln, w / 2, startY + i * lineH);
+              ctx.fillText(ln, w / 2, startY + i * lineH);
+            });
+          }
+        }
       }
       document.getElementById('previewMeta').textContent = `${proj.aspectRatio} • ${playhead.toFixed(1)}s / ${total.toFixed(1)}s`;
       document.getElementById('timecode').textContent = `${String(Math.floor(playhead / 60)).padStart(2, '0')}:${(playhead % 60).toFixed(1).padStart(4, '0')}`;
@@ -1124,6 +1213,65 @@
         }
         window.frameflowAPI.openTab('storyboard');
         if (promptEl) promptEl.focus();
+      });
+    });
+
+    document.getElementById('captionStyleSelect').addEventListener('change', (e) => {
+      getProject().captionStyle = e.target.value;
+      saveState();
+      drawPreviewFrame();
+    });
+
+    const VIRAL_TEMPLATES = {
+      'pinoy-twist': {
+        title: 'Dalawang Daan — Upgraded Pinoy Drama',
+        aspectRatio: '9:16',
+        captionStyle: 'yellow',
+        musicTrack: 'Acoustic Horizon',
+        voiceStyle: 'Warm Documentary',
+        scenes: [
+          { title: 'Hook — Sari-Sari Store', prompt: 'Cinematic stylized 2D/3D hybrid animation at warm golden-hour sari-sari store in the Philippines, young Filipino man on a red scooter pausing as phone rings with BEST FRIEND calling, soft depth-of-field bokeh, expressive lighting', voiceover: 'Milyonaryo na siya, pero sinisingil pa rin ako ng ₱200.', model: 'Veo 3.1', camera: 'Slow Push-In', style: '3D Animation', duration: 4, palette: PALETTES[0] },
+          { title: 'Tension — Hardware Store', prompt: 'Medium shot outside local Filipino hardware store with glowing warm sunset rim light, best friend in glasses and green polo smiling calmly while holding a folded ₱200 bill inside a receipt notebook', voiceover: 'Akala ko pera lang ang habol niya. Utang ay utang, tol.', model: 'Runway Gen-4.5', camera: 'Orbit Right', style: '3D Animation', duration: 5, palette: PALETTES[4] },
+          { title: 'Twist — The Real Reason', prompt: 'Emotional close-up of worn receipt notebook revealing every small date they helped each other from college to today, warm golden light flares, tearful smile', voiceover: 'Yun pala, tinatago niya ang listahan—hindi para maningil, kundi para di makalimutan.', model: 'LTX-2.5', camera: 'Slow Push-In', style: 'Cinematic Film', duration: 5, palette: PALETTES[2] },
+          { title: 'CTA — Tag Your Best Friend', prompt: 'Wide joyful shot of both friends laughing over pandesal and coffee at sunrise, gentle camera pullback, clean bottom caption space', voiceover: 'I-tag mo ang kaibigang hindi ka sinukuan.', model: 'Veo 3.1', camera: 'Drone Flyover', style: '3D Animation', duration: 4, palette: PALETTES[3] },
+        ],
+      },
+      'comedy-skit': {
+        title: '1% Battery — Pinoy Comedy Skit',
+        aspectRatio: '9:16',
+        captionStyle: 'pop',
+        musicTrack: 'Minimal Tech Drive',
+        voiceStyle: 'Conversational Creator',
+        scenes: [
+          { title: 'Hook — 1% Panic', prompt: 'Expressive stylized 3D cartoon animation of a panicked young creator in bright orange tee staring at a glowing red 1% battery phone screen while dramatic lightning flashes behind him, snappy squash-and-stretch motion', voiceover: 'Yung 1% na lang ang battery mo sa gitna ng importante!', model: 'Veo 3.1', camera: 'Handheld Follow', style: '3D Animation', duration: 3, palette: PALETTES[4] },
+          { title: 'Gag — Wrong Cable', prompt: 'Dynamic extreme close-up of charger tip missing the phone port three times in comedic slow motion with tiny sparks, exaggerated facial reaction, crisp rim light', voiceover: 'Tatlong beses mo nang tinusok, baliktad pa rin pala!', model: 'Runway Gen-4.5', camera: 'Static Tripod', style: '3D Animation', duration: 4, palette: PALETTES[2] },
+          { title: 'Punchline — Unplugged', prompt: 'Camera whips down revealing the charger brick wasn’t even plugged into the wall socket, awkward silence freeze frame with soft dust puff and deadpan blink', voiceover: 'Tapos hindi pala nakasaksak yung charger sa pader.', model: 'LTX-2.5', camera: 'Slow Push-In', style: '3D Animation', duration: 4, palette: PALETTES[5] },
+        ],
+      },
+      'step-showcase': {
+        title: '6 Steps: Plain Prompt to Cinema',
+        aspectRatio: '9:16',
+        captionStyle: 'white',
+        musicTrack: 'Minimal Tech Drive',
+        voiceStyle: 'Crisp Product Host',
+        scenes: [
+          { title: '1/6 Base Geometry', prompt: 'Flat-shaded low-poly 3D coastal valley flying scene with clean simple shapes, crisp daylight HUD overlay, educational breakdown aesthetic', voiceover: '1/6 — Start with simple terrain shape.', model: 'LTX-2.5', camera: 'Drone Flyover', style: '3D Animation', duration: 3, palette: PALETTES[5] },
+          { title: '2/6 Materials & Texture', prompt: 'Same coastal valley upgraded with photoreal PBR rock, glossy ocean surface, lush foliage texture detail, sharp sunlit contrast', voiceover: '2/6 — Add real PBR materials and detail.', model: 'Runway Gen-4.5', camera: 'Drone Flyover', style: 'Cinematic Film', duration: 3, palette: PALETTES[1] },
+          { title: '3/6 Golden Atmosphere', prompt: 'Same coastal valley with volumetric golden-hour haze, sunbeams piercing drifting mist, rich atmospheric scattering', voiceover: '3/6 — Layer volumetric sunset lighting.', model: 'Veo 3.1', camera: 'Drone Flyover', style: 'Cinematic Film', duration: 3, palette: PALETTES[0] },
+          { title: '4/6 Final Color Grade', prompt: 'Ultra-cinematic 35mm color-graded coastal flyover with subtle motion blur, warm teal-amber look, glowing clouds', voiceover: 'Comment "PROMPTS" for all six shots!', model: 'Veo 3.1', camera: 'Drone Flyover', style: 'Cinematic Film', duration: 4, palette: PALETTES[2] },
+        ],
+      },
+    };
+
+    document.querySelectorAll('.load-template-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tpl = VIRAL_TEMPLATES[btn.dataset.template];
+        if (!tpl) return;
+        window.frameflowAPI.loadProject(tpl);
+        getProject().captionStyle = tpl.captionStyle;
+        saveState();
+        renderAll();
+        window.frameflowAPI.openTab('timeline');
       });
     });
 

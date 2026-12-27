@@ -196,23 +196,23 @@
         <div class="grid-main">
           <div class="card">
             <div class="card-header">
-              <h2>Generate Scene</h2>
-              <span class="sub">Text / Image-to-Video</span>
+              <h2>Add Scene</h2>
+              <span class="sub">Procedural Canvas or Photo Upload</span>
             </div>
 
             <div class="grid-2" id="modeToggle">
-              <button type="button" data-mode="text" class="btn btn-primary mode-btn">Text to Video</button>
-              <button type="button" data-mode="image" class="btn mode-btn">Image to Video</button>
+              <button type="button" data-mode="text" class="btn btn-primary mode-btn">Animated Scene</button>
+              <button type="button" data-mode="image" class="btn mode-btn">With Photo</button>
             </div>
 
             <div class="field">
-              <label for="promptInput">Scene Prompt</label>
-              <textarea id="promptInput" class="textarea" rows="3" placeholder="Describe the shot, subject, lighting, and motion...">Aerial drone gliding over turquoise coastline at sunrise, golden mist over palm trees, smooth cinematic forward pan</textarea>
+              <label for="promptInput">Scene Title / Caption Idea</label>
+              <textarea id="promptInput" class="textarea" rows="3" placeholder="Type your own scene title, story line, or voiceover idea..."></textarea>
             </div>
 
             <div class="grid-2">
               <div class="field">
-                <label for="modelSelect">Video Model</label>
+                <label for="modelSelect">Style Preset Label</label>
                 <select id="modelSelect" class="select">
                   <option value="Veo 3.1">Google Veo 3.1 (4K + Audio)</option>
                   <option value="Runway Gen-4.5">Runway Gen-4.5 (Camera Ctrl)</option>
@@ -250,13 +250,14 @@
               </div>
             </div>
 
-            <div id="imageRefBox" class="item-box hidden" style="flex-direction:column;align-items:flex-start;border-style:dashed;">
-              <strong style="font-size:12px;">Reference Frame (Optional)</strong>
-              <span class="sub">Upload a starting image when connected to a live video generation backend.</span>
+            <div id="imageRefBox" class="item-box" style="flex-direction:column;align-items:flex-start;border-style:dashed;gap:6px;">
+              <label for="sceneImageUpload" style="font-size:12px;font-weight:600;color:var(--foreground);margin:0;">Upload Scene Photo (Optional)</label>
+              <input id="sceneImageUpload" type="file" accept="image/*" style="font-size:12px;max-width:100%;" />
+              <span id="uploadPreviewNote" class="sub">Pick any image from your phone or PC to animate with Ken Burns zoom.</span>
             </div>
 
             <div style="display:flex;gap:8px;">
-              <button id="generateSceneBtn" class="btn btn-primary" type="button" style="flex:1;">+ Generate Scene Clip</button>
+              <button id="generateSceneBtn" class="btn btn-primary" type="button" style="flex:1;">+ Add Scene</button>
               <button id="autoScriptBtn" class="btn" type="button">Auto-Split Idea</button>
             </div>
 
@@ -641,33 +642,61 @@
       document.querySelector('.tab-btn[data-tab="timeline"]').click();
     });
 
+    let pendingUploadedImage = null;
+    document.getElementById('sceneImageUpload').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      const note = document.getElementById('uploadPreviewNote');
+      if (!file) { pendingUploadedImage = null; note.textContent = 'Pick any image from your phone or PC to animate with Ken Burns zoom.'; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 960;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          pendingUploadedImage = c.toDataURL('image/jpeg', 0.82);
+          note.textContent = `Attached: ${file.name} (${c.width}×${c.height})`;
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
     document.getElementById('generateSceneBtn').addEventListener('click', () => {
       const prompt = document.getElementById('promptInput').value.trim();
-      if (!prompt) return;
+      if (!prompt && !pendingUploadedImage) {
+        document.getElementById('promptInput').focus();
+        return;
+      }
       const model = document.getElementById('modelSelect').value;
       const camera = document.getElementById('cameraSelect').value;
       const style = document.getElementById('styleSelect').value;
       const duration = Number(durationRange.value);
-      const wrap = document.getElementById('genProgressWrap');
-      const bar = document.getElementById('genProgressBar');
-      const pctEl = document.getElementById('genProgressPct');
-      const txtEl = document.getElementById('genProgressText');
-      const btn = document.getElementById('generateSceneBtn');
-      wrap.classList.remove('hidden'); btn.disabled = true;
-      const steps = [[25, `Submitting prompt to ${model}...`], [58, 'Synthesizing motion keyframes...'], [85, 'Applying lighting & color pass...'], [100, 'Scene ready! Added to storyboard.']];
-      let i = 0;
-      const timer = setInterval(() => {
-        const [pct, msg] = steps[i++];
-        bar.style.width = `${pct}%`; pctEl.textContent = `${pct}%`; txtEl.textContent = msg;
-        if (i >= steps.length) {
-          clearInterval(timer);
-          const proj = getProject();
-          proj.scenes.push({ id: 'sc-' + Date.now(), title: prompt.split(',')[0].slice(0, 26) || `Scene ${proj.scenes.length + 1}`, prompt, voiceover: prompt.slice(0, 95) + (prompt.length > 95 ? '...' : ''), model, camera, style, duration, palette: PALETTES[proj.scenes.length % PALETTES.length] });
-          selectedSceneIndex = proj.scenes.length - 1;
-          saveState(); renderAll();
-          setTimeout(() => { wrap.classList.add('hidden'); bar.style.width = '0%'; btn.disabled = false; }, 500);
-        }
-      }, 260);
+      const proj = getProject();
+      const label = prompt || `Uploaded Scene ${proj.scenes.length + 1}`;
+      const newScene = {
+        id: 'sc-' + Date.now(),
+        title: label.split(',')[0].slice(0, 26) || `Scene ${proj.scenes.length + 1}`,
+        prompt: label,
+        voiceover: prompt ? (prompt.slice(0, 95) + (prompt.length > 95 ? '...' : '')) : '',
+        model, camera, style, duration,
+        palette: PALETTES[proj.scenes.length % PALETTES.length],
+      };
+      if (pendingUploadedImage) newScene.image = pendingUploadedImage;
+      proj.scenes.push(newScene);
+      selectedSceneIndex = proj.scenes.length - 1;
+      let startAt = 0;
+      for (let j = 0; j < selectedSceneIndex; j++) startAt += Number(proj.scenes[j].duration || 0);
+      playhead = startAt;
+      pendingUploadedImage = null;
+      document.getElementById('sceneImageUpload').value = '';
+      document.getElementById('uploadPreviewNote').textContent = 'Pick any image from your phone or PC to animate with Ken Burns zoom.';
+      document.getElementById('promptInput').value = '';
+      saveState(); renderAll();
+      document.querySelector('.tab-btn[data-tab="timeline"]').click();
     });
 
     document.getElementById('autoScriptBtn').addEventListener('click', () => {
@@ -892,12 +921,75 @@
         ctx.fillStyle = scrim;
         ctx.fillRect(0, 0, w, h);
       } else {
-        const grad = ctx.createLinearGradient(0, 0, w, h);
-        grad.addColorStop(0, c1); grad.addColorStop(0.65, c2); grad.addColorStop(1, c3);
+        const grad = ctx.createLinearGradient(0, 0, w * 0.4, h);
+        grad.addColorStop(0, c1); grad.addColorStop(0.55, c2); grad.addColorStop(1, '#090d16');
         ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
-        const rad = ctx.createRadialGradient(w * (0.25 + 0.5 * progress), h * 0.35, 10, w * 0.5, h * 0.4, w * 0.45);
-        rad.addColorStop(0, 'rgba(255,255,255,0.28)'); rad.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = rad; ctx.fillRect(0, 0, w, h);
+
+        // Moving volumetric light beam
+        const beamX = w * (0.15 + 0.7 * progress);
+        ctx.save();
+        ctx.globalAlpha = 0.16;
+        ctx.fillStyle = c3;
+        ctx.beginPath();
+        ctx.moveTo(beamX - 50, 0); ctx.lineTo(beamX + 60, 0);
+        ctx.lineTo(beamX + 180, h); ctx.lineTo(beamX - 10, h);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+
+        // Parallax hills / depth silhouette
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let x = 0; x <= w; x += 24) {
+          const wave = Math.sin(x * 0.014 + progress * 2.2 + index) * 26;
+          ctx.lineTo(x, h * 0.68 + wave);
+        }
+        ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+
+        // Floating bokeh particles
+        for (let p = 0; p < 12; p++) {
+          const px = ((p * 97 + index * 53 + progress * 70 * (p % 2 ? 1 : -1)) % w + w) % w;
+          const py = ((p * 131 + Math.sin(progress * Math.PI * 2 + p) * 24) % (h * 0.85) + h * 0.85) % (h * 0.85);
+          const pr = 6 + (p % 4) * 5;
+          ctx.fillStyle = `rgba(255,255,255,${0.06 + (p % 3) * 0.05})`;
+          ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Expressive contextual 2D animation prop based on scene title
+        const lowerTitle = String(scene.title || '').toLowerCase();
+        const bob = Math.sin(progress * Math.PI * 4) * 8;
+        if (lowerTitle.includes('1%') || lowerTitle.includes('battery') || lowerTitle.includes('unplugged') || lowerTitle.includes('cable')) {
+          // Animated 1% phone cartoon prop
+          const pw = 92, ph = 154, px = w / 2 - pw / 2, py = h * 0.22 + bob * 0.6;
+          ctx.fillStyle = '#0f172a'; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 16); ctx.fill(); ctx.stroke();
+          // Flashing red 1% battery bar
+          const flash = Math.sin(progress * Math.PI * 10) > 0;
+          ctx.strokeStyle = flash ? '#ef4444' : '#f97316'; ctx.lineWidth = 3;
+          ctx.strokeRect(px + 20, py + 58, 48, 28);
+          ctx.fillStyle = flash ? '#ef4444' : '#f97316';
+          ctx.fillRect(px + 23, py + 61, 8, 22);
+          ctx.fillRect(px + 68, py + 66, 5, 12);
+          ctx.fillStyle = '#fff'; ctx.font = '800 18px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('1%', w / 2, py + 114);
+        } else {
+          // Floating Nova geometric companion orb
+          const ox = w / 2, oy = h * 0.30 + bob;
+          ctx.fillStyle = 'rgba(56,189,248,0.22)';
+          ctx.beginPath(); ctx.arc(ox, oy, 48, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.arc(ox, oy, 30, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#06b6d4'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(ox, oy, 13, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.arc(ox, oy, 6, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Soft vignette
+        const vig = ctx.createRadialGradient(w / 2, h / 2, w * 0.2, w / 2, h / 2, Math.max(w, h) * 0.72);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(0,0,0,0.48)');
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h);
       }
       ctx.fillStyle = 'rgba(0,0,0,0.48)'; ctx.fillRect(16, 16, Math.min(w - 32, 270), 28);
       ctx.fillStyle = '#fff'; ctx.font = '600 13px sans-serif'; ctx.textAlign = 'left';

@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ang Huling Brownout sa Barangay — 3D Reel Studio</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b14;
+      --card: #101829;
+      --border: #1e2d4a;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #facc15;
+      --primary: #3b82f6;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #12203f 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 14px;
+    }
+    header {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .badge {
+      background: rgba(250, 204, 21, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(250, 204, 21, 0.4);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    .sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    a.btn, button.btn {
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 8px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.btn:hover, a.btn:hover { border-color: var(--primary); }
+    button.btn-primary {
+      background: var(--accent);
+      color: #090d16;
+      border-color: var(--accent);
+    }
+    button.btn:disabled { opacity: 0.6; cursor: wait; }
+
+    .stage-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+    }
+    .reel-frame {
+      position: relative;
+      width: min(92vw, 390px);
+      aspect-ratio: 9 / 16;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      background: #070b14;
+    }
+    #stageCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .controls {
+      width: min(92vw, 390px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .scrubber-row { display: flex; align-items: center; gap: 8px; }
+    input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+    #status { font-size: 12px; color: var(--accent); margin: 0; min-height: 16px; }
+    #errBanner {
+      display: none;
+      max-width: 420px;
+      background: #3f1d1d;
+      border: 1px solid #ef4444;
+      color: #fecaca;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div>
+        <h1>Ang Huling Brownout sa Barangay</h1>
+        <p class="sub">Real-time Low-Poly 3D WebGL Reel • 9:16 Vertical</p>
+      </div>
+      <span class="badge">Three.js 3D</span>
+    </div>
+    <a class="btn" href="./index.html">&larr; Back to FrameFlow Studio</a>
+  </header>
+
+  <div id="errBanner" role="alert"></div>
+
+  <div class="stage-wrap">
+    <div class="reel-frame">
+      <canvas id="stageCanvas" width="720" height="1280"></canvas>
+    </div>
+
+    <div class="controls">
+      <div class="scrubber-row">
+        <button id="playBtn" class="btn btn-primary" type="button">Play</button>
+        <button id="restartBtn" class="btn" type="button">Restart</button>
+        <input id="scrubber" type="range" min="0" max="20" step="0.05" value="0" aria-label="Timeline playhead" />
+        <span id="timecode" class="mono">00:00.0</span>
+      </div>
+      <div class="row" style="justify-content:space-between;">
+        <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input id="soundToggle" type="checkbox" checked /> Music &amp; SFX
+        </label>
+        <button id="recordBtn" class="btn btn-primary" type="button">Record &amp; Download Reel (.webm)</button>
+      </div>
+      <p id="status"></p>
+    </div>
+  </div>
+
+  <script type="module">
+    const DURATION = 20;
+    const W = 720, H = 1280;
+    const outCanvas = document.getElementById('stageCanvas');
+    const outCtx = outCanvas.getContext('2d');
+    const errBanner = document.getElementById('errBanner');
+    const statusEl = document.getElementById('status');
+
+    function showError(msg) {
+      errBanner.style.display = 'block';
+      errBanner.textContent = msg;
+    }
+
+    let THREE;
+    try {
+      THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
+    } catch (err) {
+      showError('Could not load Three.js 3D engine from CDN. Check your internet connection.');
+      throw err;
+    }
+
+    // Offscreen WebGL canvas rendered cleanly, then composited with crisp 2D Reel typography & captions onto outCanvas
+    const glCanvas = document.createElement('canvas');
+    glCanvas.width = W;
+    glCanvas.height = H;
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, preserveDrawingBuffer: true });
+    } catch (err) {
+      showError('WebGL is not available on this device/browser.');
+      throw err;
+    }
+    renderer.setSize(W, H, false);
+    renderer.setPixelRatio(1);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#091326');
+    scene.fog = new THREE.FogExp2('#0c1a33', 0.022);
+
+    const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 200);
+
+    // Lighting — cool tropical moonlight + warm village glow
+    const hemiLight = new THREE.HemisphereLight('#5c85d6', '#0e1b2d', 0.55);
+    scene.add(hemiLight);
+
+    const moonLight = new THREE.DirectionalLight('#b9d4ff', 1.1);
+    moonLight.position.set(14, 24, -12);
+    moonLight.castShadow = true;
+    moonLight.shadow.mapSize.set(1024, 1024);
+    scene.add(moonLight);
+
+    // Glowing moon sphere
+    const moon = new THREE.Mesh(
+      new THREE.SphereGeometry(2.8, 16, 16),
+      new THREE.MeshBasicMaterial({ color: '#fef08a' })
+    );
+    moon.position.set(16, 26, -55);
+    scene.add(moon);
+
+    // Twinkling starfield
+    const starGeo = new THREE.BufferGeometry();
+    const starCount = 260;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      starPos[i * 3] = (Math.random() - 0.5) * 120;
+      starPos[i * 3 + 1] = 12 + Math.random() * 48;
+      starPos[i * 3 + 2] = -70 + Math.random() * 90;
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const stars = new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({ color: '#e2e8f0', size: 0.45, transparent: true, opacity: 0.85 })
+    );
+    scene.add(stars);
+
+    // Ocean plane
+    const oceanMat = new THREE.MeshStandardMaterial({
+      color: '#0a2540',
+      roughness: 0.35,
+      metalness: 0.45,
+      flatShading: true,
+    });
+    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(160, 160, 24, 24), oceanMat);
+    ocean.rotation.x = -Math.PI / 2;
+    ocean.position.y = -0.35;
+    ocean.receiveShadow = true;
+    scene.add(ocean);
+
+    // Low-poly tropical island sand base
+    const islandGeo = new THREE.CylinderGeometry(16, 22, 1.4, 14);
+    const islandMat = new THREE.MeshStandardMaterial({ color: '#3b352c', roughness: 0.95, flatShading: true });
+    const island = new THREE.Mesh(islandGeo, islandMat);
+    island.position.y = -0.15;
+    island.receiveShadow = true;
+    scene.add(island);
+
+    // Grassy inner cap
+    const grass = new THREE.Mesh(
+      new THREE.CylinderGeometry(14.5, 16, 0.35, 14),
+      new THREE.MeshStandardMaterial({ color: '#1b3d2f', roughness: 0.95, flatShading: true })
+    );
+    grass.position.y = 0.55;
+    grass.receiveShadow = true;
+    scene.add(grass);
+
+    // Central sandy path
+    const pathMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(3.4, 0.14, 26),
+      new THREE.MeshStandardMaterial({ color: '#9f8767', roughness: 0.95, flatShading: true })
+    );
+    pathMesh.position.set(0, 0.72, 0);
+    pathMesh.receiveShadow = true;
+    scene.add(pathMesh);
+
+    // Build low-poly Filipino island houses along the central sandy path
+    const houses = [];
+    const roofColors = ['#7c2d12', '#1e3a8a', '#7f1d1d', '#3f6212', '#4c1d95', '#92400e'];
+    const wallColors = ['#d6c7b2', '#cbd5e1', '#fde68a', '#e2d9c8', '#d4d4d8'];
+
+    function createHouse(x, z, rotY, isHero) {
+      const group = new THREE.Group();
+      const hw = isHero ? 3.8 : 2.7;
+      const hh = isHero ? 2.6 : 2.0;
+      const hd = isHero ? 3.2 : 2.4;
+
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(hw, hh, hd),
+        new THREE.MeshStandardMaterial({
+          color: isHero ? '#f5deb3' : wallColors[Math.abs(Math.round(x * 3 + z)) % wallColors.length],
+          roughness: 0.88,
+          flatShading: true,
+        })
+      );
+      body.position.y = hh / 2 + 0.7;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+
+      // Sloped pyramid roof
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(Math.max(hw, hd) * 0.78, isHero ? 2.0 : 1.5, 4),
+        new THREE.MeshStandardMaterial({
+          color: isHero ? '#b45309' : roofColors[Math.abs(Math.round(x + z * 2)) % roofColors.length],
+          roughness: 0.82,
+          flatShading: true,
+        })
+      );
+      roof.position.y = hh + 0.7 + (isHero ? 0.95 : 0.72);
+      roof.rotation.y = Math.PI / 4;
+      roof.castShadow = true;
+      group.add(roof);
+
+      // Glowing windows on front & sides
+      const winMat = new THREE.MeshStandardMaterial({
+        color: '#1e293b',
+        emissive: new THREE.Color('#facc15'),
+        emissiveIntensity: isHero ? 2.6 : 0.0,
+        roughness: 0.25,
+      });
+
+      const winFront = new THREE.Mesh(new THREE.BoxGeometry(isHero ? 1.5 : 0.95, 0.85, 0.14), winMat);
+      winFront.position.set(0, 1.85, hd / 2 + 0.02);
+      group.add(winFront);
+
+      const winSide = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.9), winMat);
+      winSide.position.set(hw / 2 + 0.02, 1.85, 0);
+      group.add(winSide);
+
+      const winSide2 = winSide.clone();
+      winSide2.position.x = -hw / 2 - 0.02;
+      group.add(winSide2);
+
+      // Warm point light spilling onto the sandy path
+      const glow = new THREE.PointLight('#ffb703', isHero ? 18 : 0, isHero ? 18 : 9, 1.5);
+      glow.position.set(0, 2.2, hd / 2 + 1.0);
+      group.add(glow);
+
+      group.position.set(x, 0, z);
+      group.rotation.y = rotY;
+      scene.add(group);
+      return { group, winMat, glow, isHero, litAt: 9.5 + Math.random() * 5.2 };
+    }
+
+    // Lola Bebang's hero glowing sari-sari store
+    houses.push(createHouse(0, -1.5, 0, true));
+    // Neighboring barangay houses
+    houses.push(createHouse(-5.2, 6.2, Math.PI * 0.42, false));
+    houses.push(createHouse(5.2, 6.5, -Math.PI * 0.44, false));
+    houses.push(createHouse(-5.8, 0.8, Math.PI * 0.52, false));
+    houses.push(createHouse(5.8, 0.6, -Math.PI * 0.48, false));
+    houses.push(createHouse(-5.0, -5.8, Math.PI * 0.35, false));
+    houses.push(createHouse(5.1, -6.1, -Math.PI * 0.35, false));
+
+    // Low-poly swaying palm trees
+    const palms = [];
+    function createPalm(x, z, scale = 1) {
+      const g = new THREE.Group();
+      const trunkMat = new THREE.MeshStandardMaterial({ color: '#6b4f3a', roughness: 0.95, flatShading: true });
+      const leafMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.8, flatShading: true });
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 4.4, 6), trunkMat);
+      trunk.position.y = 2.2;
+      trunk.rotation.z = (Math.random() - 0.5) * 0.2;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      const crown = new THREE.Group();
+      crown.position.set(trunk.rotation.z * -2.2, 4.35, 0);
+      for (let i = 0; i < 6; i++) {
+        const frond = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.9, 4), leafMat);
+        frond.rotation.z = Math.PI * 0.36;
+        frond.rotation.y = (i / 6) * Math.PI * 2;
+        frond.position.set(Math.cos(frond.rotation.y) * 1.15, 0.1, -Math.sin(frond.rotation.y) * 1.15);
+        frond.castShadow = true;
+        crown.add(frond);
+      }
+      g.add(crown);
+      g.position.set(x, 0.65, z);
+      g.scale.setScalar(scale);
+      scene.add(g);
+      palms.push({ crown, phase: Math.random() * Math.PI * 2 });
+    }
+
+    [
+      [-9.5, 8.2, 1.15], [9.4, 7.6, 1.05], [-10.5, -1.2, 1.2], [10.2, -1.8, 1.1],
+      [-8.8, -8.5, 1.0], [8.6, -8.2, 1.25], [-2.8, -10.5, 1.1], [3.2, -10.8, 0.95],
+      [-8.0, 4.0, 0.85], [8.2, 3.8, 0.9],
+    ].forEach(([x, z, s]) => createPalm(x, z, s));
+
+    // Floating warm fireflies / golden sparks
+    const flyCount = 48;
+    const flyGeo = new THREE.BufferGeometry();
+    const flyBase = [];
+    const flyPos = new Float32Array(flyCount * 3);
+    for (let i = 0; i < flyCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 1.5 + Math.random() * 11;
+      const y = 1.6 + Math.random() * 4.8;
+      flyBase.push([Math.cos(a) * r, y, Math.sin(a) * r, Math.random() * Math.PI * 2]);
+      flyPos[i * 3] = flyBase[i][0];
+      flyPos[i * 3 + 1] = y;
+      flyPos[i * 3 + 2] = flyBase[i][2];
+    }
+    flyGeo.setAttribute('position', new THREE.BufferAttribute(flyPos, 3));
+    const fireflies = new THREE.Points(
+      flyGeo,
+      new THREE.PointsMaterial({ color: '#fde047', size: 0.34, transparent: true, opacity: 0.95 })
+    );
+    scene.add(fireflies);
+
+    // Story timeline beats & bold Pinoy captions
+    const BEATS = [
+      { start: 0, end: 4.5, caption: 'BIGLANG BROWNOUT SA BUONG BARANGAY!' },
+      { start: 4.5, end: 9.2, caption: 'PERO BAKIT SA BAHAY LANG NI LOLA BEBANG MAY ILAW?' },
+      { start: 9.2, end: 14.5, caption: 'LIBRE CHARGING AT KARAOKE PALA PARA SA LAHAT!' },
+      { start: 14.5, end: 20.0, caption: 'KUNG BROWNOUT SA INYO, ANONG UNA MONG GAGAWIN?' },
+    ];
+
+    function wrapText(ctx, text, maxW) {
+      const words = text.split(' ');
+      const lines = [];
+      let line = '';
+      for (const word of words) {
+        const test = line ? line + ' ' + word : word;
+        if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = word; }
+        else line = test;
+      }
+      if (line) lines.push(line);
+      return lines;
+    }
+
+    function renderAtTime(t) {
+      const p = Math.max(0, Math.min(1, t / DURATION));
+
+      // Smooth cinematic drone orbit / push-in camera path
+      if (t < 9.2) {
+        const q = t / 9.2;
+        const angle = -0.35 + q * 0.65;
+        const dist = 23 - q * 11;
+        const elev = 13.5 - q * 7.8;
+        camera.position.set(Math.sin(angle) * dist, elev, Math.cos(angle) * dist);
+        camera.lookAt(0, 2.2, -1.2);
+      } else if (t < 14.5) {
+        const q = (t - 9.2) / 5.3;
+        const angle = 0.3 + q * 1.15;
+        camera.position.set(Math.sin(angle) * 11.5, 5.8 + q * 1.6, Math.cos(angle) * 11.5);
+        camera.lookAt(0, 2.1, -1.2);
+      } else {
+        const q = (t - 14.5) / 5.5;
+        const angle = 1.45 - q * 0.9;
+        const dist = 12 + q * 15;
+        const elev = 7.4 + q * 10.5;
+        camera.position.set(Math.sin(angle) * dist, elev, Math.cos(angle) * dist);
+        camera.lookAt(0, 1.5, -1);
+      }
+
+      // Animate house lights (hero always glowing, neighbors light up during twist!)
+      houses.forEach((h, i) => {
+        if (h.isHero) {
+          const flick = 2.4 + Math.sin(t * 4.5) * 0.35;
+          h.winMat.emissiveIntensity = flick;
+          h.glow.intensity = 18 + Math.sin(t * 4.5) * 3;
+        } else {
+          const on = t >= h.litAt;
+          const fade = on ? Math.min(1, (t - h.litAt) / 0.8) : 0;
+          h.winMat.emissiveIntensity = fade * 2.0;
+          h.glow.intensity = fade * 10;
+        }
+      });
+
+      // Gentle palm sway
+      palms.forEach((pm) => {
+        pm.crown.rotation.z = Math.sin(t * 1.2 + pm.phase) * 0.08;
+        pm.crown.rotation.x = Math.cos(t * 0.9 + pm.phase) * 0.05;
+      });
+
+      // Floating fireflies drift upward
+      const arr = flyGeo.attributes.position.array;
+      for (let i = 0; i < flyCount; i++) {
+        const [bx, by, bz, ph] = flyBase[i];
+        arr[i * 3] = bx + Math.sin(t * 0.8 + ph) * 0.7;
+        arr[i * 3 + 1] = by + Math.sin(t * 1.3 + ph) * 0.65;
+        arr[i * 3 + 2] = bz + Math.cos(t * 0.7 + ph) * 0.7;
+      }
+      flyGeo.attributes.position.needsUpdate = true;
+
+      // Render WebGL 3D frame
+      renderer.render(scene, camera);
+
+      // Composite onto 2D output canvas with crisp Reel titles & yellow/white outlined captions
+      outCtx.drawImage(glCanvas, 0, 0, W, H);
+
+      // Soft top/bottom vignette for readability
+      const topScrim = outCtx.createLinearGradient(0, 0, 0, 260);
+      topScrim.addColorStop(0, 'rgba(0,0,0,0.62)');
+      topScrim.addColorStop(1, 'rgba(0,0,0,0)');
+      outCtx.fillStyle = topScrim;
+      outCtx.fillRect(0, 0, W, 260);
+
+      const botScrim = outCtx.createLinearGradient(0, H - 320, 0, H);
+      botScrim.addColorStop(0, 'rgba(0,0,0,0)');
+      botScrim.addColorStop(1, 'rgba(0,0,0,0.72)');
+      outCtx.fillStyle = botScrim;
+      outCtx.fillRect(0, H - 320, W, 320);
+
+      // Segmented progress bar (4 beats)
+      const barW = W - 64;
+      const gap = 8;
+      const segW = (barW - gap * 3) / 4;
+      const curBeatIdx = BEATS.findIndex((b) => t >= b.start && t <= b.end);
+      for (let i = 0; i < 4; i++) {
+        outCtx.fillStyle = i <= (curBeatIdx === -1 ? 3 : curBeatIdx) ? '#facc15' : 'rgba(255,255,255,0.28)';
+        outCtx.fillRect(32 + i * (segW + gap), 44, segW, 8);
+      }
+
+      // Bold top hook title (Kwento Ka Muna style)
+      outCtx.textAlign = 'center';
+      outCtx.lineJoin = 'round';
+      outCtx.strokeStyle = 'rgba(0,0,0,0.9)';
+      outCtx.lineWidth = 10;
+      outCtx.font = '900 46px sans-serif';
+      outCtx.strokeText('Ang Bahay na Hindi', W / 2, 128);
+      outCtx.fillStyle = '#ffffff';
+      outCtx.fillText('Ang Bahay na Hindi', W / 2, 128);
+      outCtx.strokeText('Nagba-brownout', W / 2, 182);
+      outCtx.fillStyle = '#facc15';
+      outCtx.fillText('Nagba-brownout', W / 2, 182);
+
+      // Active yellow/white outlined caption
+      const beat = BEATS[curBeatIdx === -1 ? 0 : curBeatIdx];
+      outCtx.font = '900 42px sans-serif';
+      outCtx.lineWidth = 11;
+      const lines = wrapText(outCtx, beat.caption, W - 96);
+      const startY = H - 150 - (lines.length - 1) * 52;
+      lines.forEach((ln, i) => {
+        outCtx.strokeText(ln, W / 2, startY + i * 52);
+        outCtx.fillStyle = i % 2 === 0 ? '#facc15' : '#ffffff';
+        outCtx.fillText(ln, W / 2, startY + i * 52);
+      });
+
+      document.getElementById('timecode').textContent = `00:${t.toFixed(1).padStart(4, '0')}`;
+      document.getElementById('scrubber').value = t;
+    }
+
+    // Zero-cost Web Audio ambient tropical night chord loop + chime
+    let audioCtx = null, musicTimer = null, masterGain = null, audioDest = null;
+    function stopAudio() {
+      if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+    }
+    function startAudio(forRec) {
+      stopAudio();
+      if (!document.getElementById('soundToggle').checked) return null;
+      const Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor) return null;
+      if (!audioCtx) audioCtx = new Ctor();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (masterGain) { try { masterGain.disconnect(); } catch {} }
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.16;
+      masterGain.connect(audioCtx.destination);
+      if (forRec) {
+        audioDest = audioCtx.createMediaStreamDestination();
+        masterGain.connect(audioDest);
+      } else audioDest = null;
+
+      const chord = [196, 246.94, 293.66, 392.00, 329.63, 293.66];
+      let step = 0;
+      const tick = () => {
+        if (!audioCtx || !masterGain) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(chord[step % chord.length], now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.32, now + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+        osc.connect(g); g.connect(masterGain);
+        osc.start(now); osc.stop(now + 0.8);
+        step++;
+      };
+      tick();
+      musicTimer = setInterval(tick, 680);
+      return audioDest ? audioDest.stream : null;
+    }
+
+    let playhead = 0, playing = false, lastTs = 0, raf = null;
+    function loop(ts) {
+      if (!playing) return;
+      if (!lastTs) lastTs = ts;
+      playhead += (ts - lastTs) / 1000;
+      lastTs = ts;
+      if (playhead >= DURATION) {
+        playhead = 0;
+        playing = false;
+        stopAudio();
+        document.getElementById('playBtn').textContent = 'Play';
+      }
+      renderAtTime(playhead);
+      if (playing) raf = requestAnimationFrame(loop);
+    }
+
+    document.getElementById('playBtn').addEventListener('click', () => {
+      playing = !playing;
+      document.getElementById('playBtn').textContent = playing ? 'Pause' : 'Play';
+      if (playing) {
+        startAudio(false);
+        lastTs = 0;
+        raf = requestAnimationFrame(loop);
+      } else {
+        stopAudio();
+        if (raf) cancelAnimationFrame(raf);
+      }
+    });
+
+    document.getElementById('restartBtn').addEventListener('click', () => {
+      playhead = 0; renderAtTime(0);
+    });
+
+    document.getElementById('scrubber').addEventListener('input', (e) => {
+      playhead = Number(e.target.value);
+      renderAtTime(playhead);
+    });
+
+    document.getElementById('recordBtn').addEventListener('click', () => {
+      const btn = document.getElementById('recordBtn');
+      if (typeof outCanvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+        statusEl.textContent = 'Your browser does not support WebM recording.';
+        return;
+      }
+      playing = false;
+      if (raf) cancelAnimationFrame(raf);
+      playhead = 0;
+      renderAtTime(0);
+
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+        ? 'video/webm;codecs=vp9,opus'
+        : MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+      const vStream = outCanvas.captureStream(30);
+      const aStream = startAudio(true);
+      const tracks = [...vStream.getVideoTracks()];
+      if (aStream) tracks.push(...aStream.getAudioTracks());
+
+      const recorder = new MediaRecorder(new MediaStream(tracks), { mimeType: mime });
+      const chunks = [];
+      recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+      recorder.onstop = () => {
+        stopAudio();
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'ang-huling-brownout-3d-reel.webm';
+        a.click();
+        URL.revokeObjectURL(url);
+        btn.disabled = false;
+        btn.textContent = 'Record & Download Reel (.webm)';
+        statusEl.textContent = '3D WebM Reel exported & downloaded!';
+      };
+
+      btn.disabled = true;
+      btn.textContent = 'Recording 20s 3D Reel...';
+      statusEl.textContent = 'Recording 20s 3D WebM Reel—keep this tab open...';
+      recorder.start();
+
+      const t0 = performance.now();
+      function recTick(now) {
+        playhead = Math.min(DURATION, (now - t0) / 1000);
+        renderAtTime(playhead);
+        if (playhead < DURATION) requestAnimationFrame(recTick);
+        else setTimeout(() => recorder.stop(), 160);
+      }
+      requestAnimationFrame(recTick);
+    });
+
+    // Initial hero frame render
+    renderAtTime(2.5);
+  </script>
+</body>
+</html>

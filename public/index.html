@@ -878,6 +878,103 @@
       requestAnimationFrame(recordTick);
     });
 
+    // Public control API (for scripts, browser automation, and AI-generated launch links)
+    function sanitizeScene(input, idx) {
+      const dur = Math.max(1, Math.min(30, Number(input?.duration) || 5));
+      const pal = Array.isArray(input?.palette) && input.palette.length === 3 ? input.palette : PALETTES[idx % PALETTES.length];
+      return {
+        id: 'sc-' + Date.now() + '-' + idx,
+        title: String(input?.title || `Scene ${idx + 1}`).slice(0, 80),
+        prompt: String(input?.prompt || '').slice(0, 600),
+        voiceover: String(input?.voiceover || '').slice(0, 300),
+        model: String(input?.model || 'Veo 3.1').slice(0, 40),
+        camera: String(input?.camera || 'Slow Push-In').slice(0, 40),
+        style: String(input?.style || 'Cinematic Film').slice(0, 40),
+        duration: dur,
+        palette: pal,
+      };
+    }
+
+    window.frameflowAPI = {
+      getState: () => JSON.parse(JSON.stringify(state)),
+      openTab: (tab) => {
+        const el = document.querySelector(`.tab-btn[data-tab="${tab}"]`);
+        if (el) el.click();
+      },
+      setTitle: (title) => {
+        getProject().title = String(title || 'Untitled Video').slice(0, 100);
+        saveState(); renderAll();
+      },
+      setAspectRatio: (ratio) => {
+        if (['16:9', '9:16', '1:1'].includes(ratio)) {
+          getProject().aspectRatio = ratio;
+          saveState(); renderAll();
+        }
+      },
+      addScene: (scene) => {
+        const proj = getProject();
+        proj.scenes.push(sanitizeScene(scene, proj.scenes.length));
+        selectedSceneIndex = proj.scenes.length - 1;
+        saveState(); renderAll();
+      },
+      deleteScene: (index) => {
+        const proj = getProject();
+        if (proj.scenes.length <= 1 || index < 0 || index >= proj.scenes.length) return;
+        proj.scenes.splice(index, 1);
+        selectedSceneIndex = Math.max(0, Math.min(selectedSceneIndex, proj.scenes.length - 1));
+        saveState(); renderAll();
+      },
+      setVoiceover: (index, text) => {
+        const proj = getProject();
+        if (!proj.scenes[index]) return;
+        proj.scenes[index].voiceover = String(text || '').slice(0, 300);
+        saveState(); renderAll();
+      },
+      loadProject: (spec) => {
+        if (!spec || !Array.isArray(spec.scenes) || spec.scenes.length === 0) return;
+        const id = 'proj-' + Date.now();
+        const ratio = ['16:9', '9:16', '1:1'].includes(spec.aspectRatio) ? spec.aspectRatio : '9:16';
+        state.projects.unshift({
+          id,
+          title: String(spec.title || 'AI Generated Project').slice(0, 100),
+          aspectRatio: ratio,
+          musicTrack: String(spec.musicTrack || 'Sunrise Ambient Pulse'),
+          voiceStyle: String(spec.voiceStyle || 'Warm Documentary'),
+          musicVol: Math.max(0, Math.min(100, Number(spec.musicVol) || 45)),
+          captionsEnabled: spec.captionsEnabled !== false,
+          sfxEnabled: spec.sfxEnabled !== false,
+          duckEnabled: spec.duckEnabled !== false,
+          scenes: spec.scenes.slice(0, 20).map((s, i) => sanitizeScene(s, i)),
+        });
+        state.activeProjectId = id;
+        selectedSceneIndex = 0;
+        playhead = 0;
+        isPlaying = false;
+        saveState(); renderAll();
+      },
+      applyCommand: (cmd) => {
+        if (!cmd || typeof cmd !== 'object') return;
+        if (cmd.action === 'loadProject' && cmd.project) window.frameflowAPI.loadProject(cmd.project);
+        else if (cmd.action === 'addScene' && cmd.scene) window.frameflowAPI.addScene(cmd.scene);
+        else if (cmd.action === 'setAspectRatio' && cmd.ratio) window.frameflowAPI.setAspectRatio(cmd.ratio);
+        else if (cmd.action === 'setTitle' && cmd.title) window.frameflowAPI.setTitle(cmd.title);
+        if (cmd.tab) window.frameflowAPI.openTab(cmd.tab);
+      },
+    };
+
+    // Execute optional #cmd=<base64-json> command from URL launch links
+    (function runHashCommand() {
+      const m = location.hash.match(/cmd=([^&]+)/);
+      if (!m) return;
+      try {
+        const json = decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))));
+        window.frameflowAPI.applyCommand(JSON.parse(json));
+        history.replaceState(null, '', location.pathname + location.search);
+      } catch (err) {
+        console.warn('Invalid FrameFlow launch command:', err);
+      }
+    })();
+
     renderAll();
   </script>
 </body>

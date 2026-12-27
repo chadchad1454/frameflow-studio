@@ -185,16 +185,12 @@
           <button type="button" role="tab" aria-selected="false" data-tab="timeline" class="tab-btn">Timeline &amp; Preview</button>
           <button type="button" role="tab" aria-selected="false" data-tab="audio" class="tab-btn">Audio &amp; Captions</button>
           <button type="button" role="tab" aria-selected="false" data-tab="library" class="tab-btn">Library &amp; Providers</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="guidelines" class="tab-btn">Guidelines &amp; Story</button>
         </nav>
       </div>
     </header>
 
     <main class="container">
-      <div class="notice">
-        <span><strong>Demo Mode:</strong> Video generation and export are simulated locally in your browser so you can test the studio workflow before connecting live model APIs.</span>
-        <span class="badge">v1.0 Web Studio</span>
-      </div>
-
       <!-- TAB 1 -->
       <section data-panel="storyboard">
         <div class="grid-main">
@@ -374,6 +370,76 @@
               <p class="sub">Choose which AI video backends to connect later. No API keys are stored here.</p>
             </div>
             <div id="providersList" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: GUIDELINES & STORY -->
+      <section data-panel="guidelines" class="hidden">
+        <div class="grid-two">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Featured Story Script</h2>
+                <p class="sub">Complete 4-scene Reel story ready to load directly into your timeline.</p>
+              </div>
+              <button id="loadStoryBtn" type="button" class="btn btn-primary">Load Story as Scenes</button>
+            </div>
+            <div class="item-box" style="flex-direction:column;align-items:stretch;gap:8px;font-size:12px;">
+              <strong>Title: "The Studio That Travels With You"</strong>
+              <p style="margin:0;color:var(--muted-foreground);">
+                Far from her desk in the city, Maya opens her laptop on a quiet morning balcony in the province. With a single tap, her ideas appear in front of her—ready to shape into moving scenes with Kai guiding the workflow and Nova lighting the path. What once felt locked behind an offline computer now lives anywhere she goes: every prompt, character, and voiceover waiting in one calm studio.
+              </p>
+              <p style="margin:0;color:var(--muted-foreground);">
+                <strong>Hook (3s):</strong> "Ever leave your best project on an offline PC back home?"<br />
+                <strong>Build (5s):</strong> "Maya didn't wait to get back—she brought her story into the cloud."<br />
+                <strong>Shift (5s):</strong> "With Kai structuring each shot and Nova guiding transitions, every scene stays consistent."<br />
+                <strong>CTA (4s):</strong> "Write once. Preview anywhere. Export your Reel in seconds."
+              </p>
+            </div>
+
+            <div>
+              <h2>Story &amp; Prompt Guidelines</h2>
+              <p class="sub">Formula: <span class="mono">[Camera] + [Character Anchor] + [Action] + [Setting &amp; Lighting] + [Style]</span></p>
+            </div>
+            <ul style="margin:0;padding-left:18px;font-size:12px;color:var(--muted-foreground);display:flex;flex-direction:column;gap:6px;">
+              <li><strong>Hook first (2–3s):</strong> Lead with a bold visual or relatable question before any intro.</li>
+              <li><strong>Short spoken paragraphs:</strong> Aim for 2 to 2.5 words per second so mobile captions stay to 2–3 lines.</li>
+              <li><strong>9:16 safe zone:</strong> Keep faces and titles away from the top 12% and bottom 20% of vertical Reels.</li>
+              <li><strong>One camera move per clip:</strong> Stick to one clear motion (Push-In, Flyover, Orbit, or Static).</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <div>
+              <h2>Character Profiles (Consistency Anchors)</h2>
+              <p class="sub">Click "Insert Anchor" to drop a character description straight into your Scene Prompt.</p>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div class="item-box" style="flex-direction:column;align-items:stretch;gap:6px;">
+                <div class="row">
+                  <strong style="font-size:12px;">Maya — Creator Host</strong>
+                  <button type="button" class="btn insert-anchor-btn" data-anchor="Maya, Filipino-American woman in her late 20s, shoulder-length wavy dark hair, wearing a minimalist cream linen jacket over a teal crew-neck tee, warm smile">Insert Anchor</button>
+                </div>
+                <span class="sub">Warm, upbeat host for tutorials, launches, and Reels.</span>
+              </div>
+
+              <div class="item-box" style="flex-direction:column;align-items:stretch;gap:6px;">
+                <div class="row">
+                  <strong style="font-size:12px;">Kai — Tech &amp; Workflow Guide</strong>
+                  <button type="button" class="btn insert-anchor-btn" data-anchor="Kai, Southeast Asian man in his early 30s, neat short black hair, thin matte-black glasses, dark charcoal bomber jacket over a white tee, calm friendly expression">Insert Anchor</button>
+                </div>
+                <span class="sub">Calm, crisp narrator for explainers and behind-the-scenes builds.</span>
+              </div>
+
+              <div class="item-box" style="flex-direction:column;align-items:stretch;gap:6px;">
+                <div class="row">
+                  <strong style="font-size:12px;">Nova — Animated Companion</strong>
+                  <button type="button" class="btn insert-anchor-btn" data-anchor="Nova, sleek floating minimalist geometric orb drone with matte white shell and glowing soft cyan lens ring, gentle bobbing motion">Insert Anchor</button>
+                </div>
+                <span class="sub">Playful floating orb for transitions, visual callouts, and brand bumpers.</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -974,6 +1040,58 @@
         console.warn('Invalid FrameFlow launch command:', err);
       }
     })();
+
+    document.getElementById('loadStoryBtn').addEventListener('click', () => {
+      window.frameflowAPI.loadProject({
+        title: 'The Studio That Travels With You',
+        aspectRatio: '9:16',
+        musicTrack: 'Sunrise Ambient Pulse',
+        voiceStyle: 'Warm Documentary',
+        musicVol: 45,
+        captionsEnabled: true,
+        sfxEnabled: true,
+        duckEnabled: true,
+        scenes: [
+          {
+            title: 'Balcony Morning Hook',
+            prompt: 'Slow push-in medium shot of Maya, Filipino-American woman in her late 20s, cream linen jacket over teal tee, opening laptop on quiet morning balcony in the province overlooking misty tropical palms, golden sunrise lighting, cinematic film',
+            voiceover: 'Ever leave your best project on an offline PC back home?',
+            model: 'Veo 3.1', camera: 'Slow Push-In', style: 'Cinematic Film', duration: 3, palette: PALETTES[0],
+          },
+          {
+            title: 'Cloud Studio Reveal',
+            prompt: 'Orbit right around Maya smiling as holographic storyboard cards float cleanly above her screen, sunlit warm workspace, minimal modern aesthetic',
+            voiceover: 'Maya did not wait to get back—she brought her story into the cloud.',
+            model: 'Runway Gen-4.5', camera: 'Orbit Right', style: 'Minimalist Product', duration: 5, palette: PALETTES[1],
+          },
+          {
+            title: 'Kai & Nova Guide',
+            prompt: 'Medium shot of Kai, Southeast Asian man in his early 30s with matte-black glasses and charcoal bomber jacket, reviewing a scene timeline while Nova, a sleek white floating orb drone with glowing cyan ring, hovers beside him',
+            voiceover: 'With Kai structuring each shot and Nova guiding transitions, every scene stays consistent.',
+            model: 'LTX-2.5', camera: 'Static Tripod', style: '3D Animation', duration: 5, palette: PALETTES[2],
+          },
+          {
+            title: 'Export Anywhere CTA',
+            prompt: 'Wide golden-hour shot pulling back from the balcony into bright tropical sky with bold clean closing title frame, warm amber rim lighting',
+            voiceover: 'Write once. Preview anywhere. Export your Reel in seconds.',
+            model: 'Veo 3.1', camera: 'Drone Flyover', style: 'Cinematic Film', duration: 4, palette: PALETTES[3],
+          },
+        ],
+      });
+      window.frameflowAPI.openTab('timeline');
+    });
+
+    document.querySelectorAll('.insert-anchor-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const promptEl = document.getElementById('promptInput');
+        const anchor = btn.dataset.anchor || '';
+        if (promptEl && anchor) {
+          promptEl.value = promptEl.value.trim() ? `${anchor}. ${promptEl.value.trim()}` : anchor;
+        }
+        window.frameflowAPI.openTab('storyboard');
+        if (promptEl) promptEl.focus();
+      });
+    });
 
     renderAll();
   </script>

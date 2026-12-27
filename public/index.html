@@ -523,7 +523,7 @@
   </dialog>
 
   <script>
-    const STORAGE_KEY = 'frameflow_studio_v2';
+    const STORAGE_KEY = 'frameflow_studio_v3';
     const PALETTES = [
       ['#0f766e', '#14b8a6', '#f59e0b'],
       ['#1d4ed8', '#60a5fa', '#e0f2fe'],
@@ -540,23 +540,75 @@
       { id: 'luma', name: 'Luma Ray3.2', desc: 'Keyframe-guided HDR transitions', enabled: false },
     ];
     const defaultState = () => ({
-      activeProjectId: 'proj-reel-1',
-      projects: [{
-        id: 'proj-reel-1',
-        title: 'The Studio That Travels With You',
-        aspectRatio: '9:16',
-        musicTrack: 'Sunrise Ambient Pulse',
-        voiceStyle: 'Warm Documentary',
-        musicVol: 45,
-        captionsEnabled: true,
-        sfxEnabled: true,
-        duckEnabled: true,
-        scenes: [
-          { id: 'sc-1', title: 'Balcony Morning Hook', prompt: 'Slow push-in medium shot of Maya in cream linen jacket over teal tee opening laptop on quiet morning balcony in the province overlooking misty tropical palms, golden sunrise lighting', voiceover: 'Ever leave your best project on an offline PC back home?', model: 'Veo 3.1', camera: 'Slow Push-In', style: 'Cinematic Film', duration: 4, palette: PALETTES[0], image: 'assets/scene1.jpg' },
-          { id: 'sc-2', title: 'Cloud Studio Reveal', prompt: 'Sunlit creative studio, Maya smiling as glowing translucent storyboard cards float above her laptop screen', voiceover: 'Maya brought her entire story into the cloud—accessible from any device.', model: 'Runway Gen-4.5', camera: 'Orbit Right', style: 'Cinematic Film', duration: 5, palette: PALETTES[1], image: 'assets/scene2.jpg' },
-          { id: 'sc-3', title: 'Kai & Nova Studio CTA', prompt: 'Kai in matte-black glasses reviewing a glowing video timeline beside Nova, a sleek white floating orb drone with cyan ring', voiceover: 'Write once. Preview anywhere. Export your Reel in seconds.', model: 'LTX-2.5', camera: 'Slow Push-In', style: 'Cinematic Film', duration: 5, palette: PALETTES[2], image: 'assets/scene3.jpg' },
-        ],
-      }],
+      activeProjectId: 'proj-brownout-1',
+      projects: [
+        {
+          id: 'proj-brownout-1',
+          title: 'Ang Huling Brownout sa Barangay (Part 1)',
+          aspectRatio: '9:16',
+          captionStyle: 'yellow',
+          musicTrack: 'Acoustic Horizon',
+          voiceStyle: 'Conversational Creator',
+          musicVol: 45,
+          captionsEnabled: true,
+          sfxEnabled: true,
+          duckEnabled: true,
+          scenes: [
+            {
+              id: 'br-1',
+              title: '1/5 Hook — Biglang Brownout!',
+              prompt: 'Low-poly 3D animated tropical Philippine barangay village at night during sudden brownout, all houses dark except one sari-sari store glowing brightly with warm golden window light, deep blue twilight sky',
+              voiceover: 'Biglang brownout sa buong barangay—pero bakit sa bahay lang ni Lola Bebang may ilaw?',
+              model: 'Veo 3.1', camera: 'Drone Flyover', style: 'Low-Poly 3D Animation', duration: 4, palette: ['#0f172a', '#1e3a8a', '#facc15'],
+            },
+            {
+              id: 'br-2',
+              title: '2/5 Angkas Express sa Gas Station',
+              prompt: 'Expressive 2D stick-figure cartoon characters with white round heads and thick black outlines riding tandem angkas on a yellow-and-black scooter past a nighttime Philippine gas station labeled 91 PISO LITRO',
+              voiceover: 'Sumakay agad sina Toto at Jun sa Angkas—kailangan nilang malaman ang sikreto!',
+              model: 'Runway Gen-4.5', camera: 'Handheld Follow', style: '2D Stick-Figure Drama', duration: 5, palette: ['#1e1b4b', '#4338ca', '#facc15'],
+            },
+            {
+              id: 'br-3',
+              title: '3/5 Tension — Secret na Solar?',
+              prompt: 'Suspenseful night view peeking through a warm glowing wooden sari-sari store window, silhouettes of neighbors whispering and squinting inside expecting a rich secret generator',
+              voiceover: 'Akala ng lahat may lihim na negosyo o mamahaling generator sa loob.',
+              model: 'LTX-2.5', camera: 'Slow Push-In', style: 'Low-Poly 3D Animation', duration: 5, palette: ['#312e81', '#0f766e', '#fbbf24'],
+            },
+            {
+              id: 'br-4',
+              title: '4/5 Twist — Libre Charging & Karaoke!',
+              prompt: 'Heartwarming golden interior reveal of Lola Bebang smiling warmly offering free phone charging stations and bright barangay karaoke night while the whole village laughs together',
+              voiceover: 'Yun pala, pinapacharge niya nang libre ang buong barangay—sabay karaoke pa!',
+              model: 'Veo 3.1', camera: 'Orbit Right', style: 'Cinematic Animation', duration: 5, palette: ['#065f46', '#14b8a6', '#fde047'],
+            },
+            {
+              id: 'br-5',
+              title: '5/5 CTA — Village Glow Finale',
+              prompt: 'Aerial pullback over the tropical island village now glowing warmly with phone flashlights and lanterns from every home, bold yellow title prompt asking viewers to comment',
+              voiceover: 'Kung brownout ngayon sa inyo, anong una mong gagawin? Comment na!',
+              model: 'Veo 3.1', camera: 'Drone Flyover', style: 'Low-Poly 3D Animation', duration: 4, palette: ['#0f172a', '#0d9488', '#facc15'],
+            },
+          ],
+        },
+        {
+          id: 'proj-reel-1',
+          title: 'The Studio That Travels With You',
+          aspectRatio: '9:16',
+          captionStyle: 'pop',
+          musicTrack: 'Sunrise Ambient Pulse',
+          voiceStyle: 'Warm Documentary',
+          musicVol: 45,
+          captionsEnabled: true,
+          sfxEnabled: true,
+          duckEnabled: true,
+          scenes: [
+            { id: 'sc-1', title: 'Balcony Morning Hook', prompt: 'Slow push-in medium shot of Maya in cream linen jacket over teal tee opening laptop on quiet morning balcony in the province overlooking misty tropical palms, golden sunrise lighting', voiceover: 'Ever leave your best project on an offline PC back home?', model: 'Veo 3.1', camera: 'Slow Push-In', style: 'Cinematic Film', duration: 4, palette: PALETTES[0], image: 'assets/scene1.jpg' },
+            { id: 'sc-2', title: 'Cloud Studio Reveal', prompt: 'Sunlit creative studio, Maya smiling as glowing translucent storyboard cards float above her laptop screen', voiceover: 'Maya brought her entire story into the cloud—accessible from any device.', model: 'Runway Gen-4.5', camera: 'Orbit Right', style: 'Cinematic Film', duration: 5, palette: PALETTES[1], image: 'assets/scene2.jpg' },
+            { id: 'sc-3', title: 'Kai & Nova Studio CTA', prompt: 'Kai in matte-black glasses reviewing a glowing video timeline beside Nova, a sleek white floating orb drone with cyan ring', voiceover: 'Write once. Preview anywhere. Export your Reel in seconds.', model: 'LTX-2.5', camera: 'Slow Push-In', style: 'Cinematic Film', duration: 5, palette: PALETTES[2], image: 'assets/scene3.jpg' },
+          ],
+        },
+      ],
       providers: DEFAULT_PROVIDERS,
     });
     function loadState() {
@@ -972,6 +1024,66 @@
           ctx.fillRect(px + 68, py + 66, 5, 12);
           ctx.fillStyle = '#fff'; ctx.font = '800 18px sans-serif'; ctx.textAlign = 'center';
           ctx.fillText('1%', w / 2, py + 114);
+        } else if (lowerTitle.includes('brownout') || lowerTitle.includes('village') || lowerTitle.includes('glow') || lowerTitle.includes('solar') || lowerTitle.includes('karaoke')) {
+          // Animated tropical brownout village (Kwento Ka Muna style)
+          const isFinale = lowerTitle.includes('finale') || lowerTitle.includes('karaoke');
+          const rowY = h * 0.56;
+          for (let hi = 0; hi < 3; hi++) {
+            const hx = w * (0.14 + hi * 0.27);
+            const hw = 66, hh = 56;
+            const lit = isFinale || hi === 1;
+            // House roof
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.moveTo(hx - 10, rowY); ctx.lineTo(hx + hw / 2, rowY - 34); ctx.lineTo(hx + hw + 10, rowY);
+            ctx.closePath(); ctx.fill();
+            // House body
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(hx, rowY, hw, hh);
+            // Glowing window
+            if (lit) {
+              const pulse = 0.78 + 0.22 * Math.sin(progress * Math.PI * 6 + hi);
+              ctx.fillStyle = `rgba(250, 204, 21, ${0.22 * pulse})`;
+              ctx.beginPath(); ctx.arc(hx + hw / 2, rowY + 26, 48, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = `rgba(250, 204, 21, ${pulse})`;
+            } else {
+              ctx.fillStyle = '#0f172a';
+            }
+            ctx.fillRect(hx + 20, rowY + 16, 26, 22);
+          }
+          // Twinkling moon
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.arc(w * 0.78, h * 0.20, 22, 0, Math.PI * 2); ctx.fill();
+        } else if (lowerTitle.includes('angkas') || lowerTitle.includes('scooter') || lowerTitle.includes('gas')) {
+          // Animated 2D stick-figure Angkas scooter riders (Morty Clips style)
+          const rideX = w * 0.22 + progress * (w * 0.42);
+          const rideY = h * 0.62 + Math.sin(progress * Math.PI * 8) * 3;
+          // Gas station pump silhouette
+          const gx = w * 0.74, gy = h * 0.40;
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(gx, gy, 54, 92);
+          ctx.fillStyle = '#facc15'; ctx.fillRect(gx + 6, gy + 8, 42, 22);
+          ctx.fillStyle = '#0f172a'; ctx.font = '800 12px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('91', gx + 27, gy + 23);
+          // Scooter wheels
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 6;
+          ctx.fillStyle = '#334155';
+          ctx.beginPath(); ctx.arc(rideX - 24, rideY + 22, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(rideX + 26, rideY + 22, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // Yellow scooter body
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.roundRect(rideX - 30, rideY - 2, 62, 22, 8); ctx.fill();
+          // Stick-figure rider 1 (driver) & rider 2 (angkas)
+          [-8, 16].forEach((ox) => {
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.moveTo(rideX + ox, rideY - 2); ctx.lineTo(rideX + ox, rideY - 28); ctx.stroke();
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(rideX + ox, rideY - 40, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            // Helmet visor highlight
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(rideX + ox + 2, rideY - 44, 8, 5);
+          });
+          // Headlight beam
+          ctx.fillStyle = 'rgba(254,240,138,0.28)';
+          ctx.beginPath(); ctx.moveTo(rideX + 34, rideY + 4); ctx.lineTo(rideX + 120, rideY - 18); ctx.lineTo(rideX + 120, rideY + 34); ctx.closePath(); ctx.fill();
         } else {
           // Floating Nova geometric companion orb
           const ox = w / 2, oy = h * 0.30 + bob;

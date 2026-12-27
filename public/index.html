@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FrameFlow — AI Video Generator Studio</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --background: #0b0f17;
+      --card: #121826;
+      --border: #243044;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --placeholder: #64748b;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --success: #22c55e;
+      --error: #ef4444;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #f8fafc;
+        --card: #ffffff;
+        --border: #e2e8f0;
+        --foreground: #0f172a;
+        --muted-foreground: #475569;
+        --placeholder: #94a3b8;
+        --primary: #2563eb;
+        --primary-foreground: #ffffff;
+        --secondary: #f1f5f9;
+        --secondary-foreground: #0f172a;
+        --success: #16a34a;
+        --error: #dc2626;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      background: var(--background);
+      color: var(--foreground);
+      line-height: 1.45;
+    }
+    .app { min-height: 100vh; display: flex; flex-direction: column; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; width: 100%; }
+    .header-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: var(--primary); color: var(--primary-foreground);
+      display: grid; place-items: center; font-weight: 700; font-size: 13px; flex-shrink: 0;
+    }
+    .title-input {
+      background: transparent; border: none; color: var(--foreground);
+      font-size: 15px; font-weight: 600; padding: 2px 4px; margin-left: -4px;
+      border-radius: 6px; width: 240px; max-width: 60vw;
+    }
+    .title-input:focus { outline: 2px solid var(--primary); }
+    .meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted-foreground); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); display: inline-block; }
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button, select, input[type="text"], textarea {
+      font-family: inherit; font-size: 12px; color: var(--foreground);
+    }
+    .btn {
+      border: 1px solid var(--border); background: var(--secondary); color: var(--secondary-foreground);
+      border-radius: 8px; padding: 8px 12px; font-weight: 500; cursor: pointer;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); font-weight: 600; }
+    .select, .textarea {
+      width: 100%; background: var(--background); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; color: var(--foreground);
+    }
+    .select-inline { width: auto; }
+    .textarea { resize: vertical; }
+    .select:focus, .textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
+    nav.tabs { display: flex; gap: 6px; margin-top: 12px; overflow-x: auto; padding-bottom: 2px; }
+    .tab-btn {
+      white-space: nowrap; border: none; background: transparent; color: var(--muted-foreground);
+      padding: 7px 12px; border-radius: 8px; font-weight: 500; cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] { background: var(--primary); color: var(--primary-foreground); }
+    main { flex: 1; padding: 20px 16px 40px; }
+    .notice {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 14px; font-size: 12px; color: var(--muted-foreground);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 18px;
+    }
+    .badge {
+      padding: 3px 9px; border-radius: 999px; background: var(--secondary);
+      color: var(--secondary-foreground); font-size: 12px; font-weight: 500;
+    }
+    .grid-main { display: grid; grid-template-columns: 1fr; gap: 18px; }
+    @media (min-width: 900px) { .grid-main { grid-template-columns: 5fr 7fr; } }
+    .grid-two { display: grid; grid-template-columns: 1fr; gap: 18px; }
+    @media (min-width: 900px) { .grid-two { grid-template-columns: 1fr 1fr; } }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    h2 { margin: 0; font-size: 14px; font-weight: 600; }
+    .sub { margin: 2px 0 0; font-size: 12px; color: var(--muted-foreground); }
+    .field label { display: block; font-size: 12px; color: var(--muted-foreground); font-weight: 500; margin-bottom: 5px; }
+    .scene-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 580px) { .scene-grid { grid-template-columns: 1fr 1fr; } }
+    .scene-card {
+      background: var(--background); border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden; cursor: pointer; display: flex; flex-direction: column;
+    }
+    .scene-card.active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+    .scene-thumb {
+      height: 92px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; color: #fff;
+    }
+    .pill-dark { background: rgba(0,0,0,0.52); padding: 2px 7px; border-radius: 6px; font-size: 12px; }
+    .scene-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; flex: 1; justify-content: space-between; }
+    .scene-prompt { margin: 0; font-size: 12px; color: var(--muted-foreground); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .icon-btn { border: 1px solid var(--border); background: var(--card); border-radius: 6px; padding: 3px 7px; cursor: pointer; }
+    .icon-btn.del { color: var(--error); }
+    .hidden { display: none !important; }
+    .progress-track { width: 100%; height: 8px; background: var(--background); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .progress-bar { height: 100%; background: var(--primary); width: 0%; transition: width 0.18s ease; }
+    .canvas-box { background: var(--background); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; justify-content: center; }
+    canvas { max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border); }
+    .timeline-track { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+    .clip { flex-shrink: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--background); cursor: pointer; }
+    .clip-top { height: 44px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; color: #fff; font-size: 12px; font-weight: 500; }
+    .clip-bot { padding: 7px 10px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted-foreground); }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; padding: 4px 0; cursor: pointer; }
+    .item-box { background: var(--background); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    dialog {
+      background: var(--card); color: var(--foreground); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; width: min(92vw, 440px); box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    dialog::backdrop { background: rgba(0,0,0,0.58); backdrop-filter: blur(2px); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .success-text { color: var(--success); font-size: 12px; font-weight: 500; margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="container">
+        <div class="header-top">
+          <div class="brand">
+            <div class="logo">FF</div>
+            <div>
+              <input id="projectTitle" class="title-input" type="text" aria-label="Project title" value="Tropical Dawn — Launch Reel" />
+              <div class="meta">
+                <span><span class="dot"></span> Saved locally</span>
+                <span>•</span>
+                <span id="totalDurationLabel" class="mono">16s total</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="actions">
+            <select id="aspectRatioSelect" class="select select-inline" aria-label="Aspect ratio">
+              <option value="16:9">16:9 Landscape</option>
+              <option value="9:16">9:16 Vertical (Shorts)</option>
+              <option value="1:1">1:1 Square</option>
+            </select>
+            <button id="newProjectBtn" class="btn" type="button">+ New Project</button>
+            <button id="openExportBtn" class="btn btn-primary" type="button">Export Video</button>
+          </div>
+        </div>
+
+        <nav class="tabs" aria-label="Studio views">
+          <button type="button" role="tab" aria-selected="true" data-tab="storyboard" class="tab-btn">Storyboard &amp; Generate</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="timeline" class="tab-btn">Timeline &amp; Preview</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="audio" class="tab-btn">Audio &amp; Captions</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="library" class="tab-btn">Library &amp; Providers</button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="notice">
+        <span><strong>Demo Mode:</strong> Video generation and export are simulated locally in your browser so you can test the studio workflow before connecting live model APIs.</span>
+        <span class="badge">v1.0 Web Studio</span>
+      </div>
+
+      <!-- TAB 1 -->
+      <section data-panel="storyboard">
+        <div class="grid-main">
+          <div class="card">
+            <div class="card-header">
+              <h2>Generate Scene</h2>
+              <span class="sub">Text / Image-to-Video</span>
+            </div>
+
+            <div class="grid-2" id="modeToggle">
+              <button type="button" data-mode="text" class="btn btn-primary mode-btn">Text to Video</button>
+              <button type="button" data-mode="image" class="btn mode-btn">Image to Video</button>
+            </div>
+
+            <div class="field">
+              <label for="promptInput">Scene Prompt</label>
+              <textarea id="promptInput" class="textarea" rows="3" placeholder="Describe the shot, subject, lighting, and motion...">Aerial drone gliding over turquoise coastline at sunrise, golden mist over palm trees, smooth cinematic forward pan</textarea>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="modelSelect">Video Model</label>
+                <select id="modelSelect" class="select">
+                  <option value="Veo 3.1">Google Veo 3.1 (4K + Audio)</option>
+                  <option value="Runway Gen-4.5">Runway Gen-4.5 (Camera Ctrl)</option>
+                  <option value="LTX-2.5">LTX-2.5 (Multi-shot HDR)</option>
+                  <option value="Kling 4.0">Kling 4.0 (Long Single Take)</option>
+                  <option value="Luma Ray3.2">Luma Ray3.2 (Keyframes)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cameraSelect">Camera Motion</label>
+                <select id="cameraSelect" class="select">
+                  <option value="Slow Push-In">Slow Push-In</option>
+                  <option value="Drone Flyover">Drone Flyover</option>
+                  <option value="Orbit Right">Orbit Right</option>
+                  <option value="Static Tripod">Static Tripod</option>
+                  <option value="Handheld Follow">Handheld Follow</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="styleSelect">Visual Style</label>
+                <select id="styleSelect" class="select">
+                  <option value="Cinematic Film">Cinematic Film</option>
+                  <option value="3D Animation">3D Animation</option>
+                  <option value="Minimalist Product">Minimalist Product</option>
+                  <option value="Cyberpunk Neon">Cyberpunk Neon</option>
+                  <option value="Documentary">Documentary</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="durationRange">Clip Duration: <span id="durationValue" class="mono">6s</span></label>
+                <input id="durationRange" type="range" min="3" max="15" value="6" style="width:100%;margin-top:8px;" />
+              </div>
+            </div>
+
+            <div id="imageRefBox" class="item-box hidden" style="flex-direction:column;align-items:flex-start;border-style:dashed;">
+              <strong style="font-size:12px;">Reference Frame (Optional)</strong>
+              <span class="sub">Upload a starting image when connected to a live video generation backend.</span>
+            </div>
+
+            <div style="display:flex;gap:8px;">
+              <button id="generateSceneBtn" class="btn btn-primary" type="button" style="flex:1;">+ Generate Scene Clip</button>
+              <button id="autoScriptBtn" class="btn" type="button">Auto-Split Idea</button>
+            </div>
+
+            <div id="genProgressWrap" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+              <div class="row" style="font-size:12px;color:var(--muted-foreground);">
+                <span id="genProgressText">Queuing render job...</span>
+                <span id="genProgressPct" class="mono">0%</span>
+              </div>
+              <div class="progress-track"><div id="genProgressBar" class="progress-bar"></div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Storyboard Scenes</h2>
+                <p class="sub">Click a scene to select, reorder, or delete.</p>
+              </div>
+              <span id="sceneCountBadge" class="badge">3 scenes</span>
+            </div>
+            <div id="storyboardGrid" class="scene-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2 -->
+      <section data-panel="timeline" class="hidden">
+        <div class="card">
+          <div class="card-header">
+            <h2>Preview Monitor</h2>
+            <span id="previewMeta" class="sub mono">16:9 • 0.0s / 16.0s</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="previewCanvas" width="768" height="432"></canvas>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button id="playPauseBtn" class="btn btn-primary" type="button">Play</button>
+            <button id="restartBtn" class="btn" type="button">Restart</button>
+            <input id="scrubber" type="range" min="0" max="16" step="0.1" value="0" aria-label="Timeline playhead" style="flex:1;min-width:150px;" />
+            <span id="timecode" class="mono" style="font-size:12px;">00:00.0</span>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:18px;">
+          <div class="card-header">
+            <h2>Sequence Track</h2>
+            <span class="sub">Click a clip to jump or +1s to adjust duration</span>
+          </div>
+          <div id="timelineTrack" class="timeline-track"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3 -->
+      <section data-panel="audio" class="hidden">
+        <div class="grid-two">
+          <div class="card">
+            <div>
+              <h2>Voiceover Script by Scene</h2>
+              <p class="sub">Edits update live captions in Timeline &amp; Preview.</p>
+            </div>
+            <div id="voiceoverList" style="display:flex;flex-direction:column;gap:10px;"></div>
+          </div>
+
+          <div class="card">
+            <h2>Audio Mix &amp; Captions</h2>
+            <div class="field">
+              <label for="voiceStyleSelect">Narrator Voice</label>
+              <select id="voiceStyleSelect" class="select">
+                <option value="Warm Documentary">Warm Documentary (Neutral)</option>
+                <option value="Crisp Product Host">Crisp Product Host (Upbeat)</option>
+                <option value="Calm Cinematic">Calm Cinematic (Deep)</option>
+                <option value="Conversational Creator">Conversational Creator</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="musicTrackSelect">Background Music</label>
+              <select id="musicTrackSelect" class="select">
+                <option value="Sunrise Ambient Pulse">Sunrise Ambient Pulse — 92 BPM</option>
+                <option value="Minimal Tech Drive">Minimal Tech Drive — 118 BPM</option>
+                <option value="Acoustic Horizon">Acoustic Horizon — 84 BPM</option>
+                <option value="None">No Music</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="musicVol">Music Volume: <span id="musicVolLabel" class="mono">45%</span></label>
+              <input id="musicVol" type="range" min="0" max="100" value="45" style="width:100%;" />
+            </div>
+            <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:6px;">
+              <label class="toggle-row"><span>Auto-Captions Overlay</span><input id="captionsToggle" type="checkbox" checked /></label>
+              <label class="toggle-row"><span>Native SFX &amp; Ambience</span><input id="sfxToggle" type="checkbox" checked /></label>
+              <label class="toggle-row"><span>Auto-Duck Music Under Voice</span><input id="duckToggle" type="checkbox" checked /></label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4 -->
+      <section data-panel="library" class="hidden">
+        <div class="grid-two">
+          <div class="card">
+            <div>
+              <h2>Saved Projects</h2>
+              <p class="sub">Saved in your browser. Ready to wire to cloud storage later.</p>
+            </div>
+            <div id="projectsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+
+          <div class="card">
+            <div>
+              <h2>Model Providers (Planned)</h2>
+              <p class="sub">Choose which AI video backends to connect later. No API keys are stored here.</p>
+            </div>
+            <div id="providersList" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="exportDialog">
+    <form method="dialog" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="row">
+        <h2 style="font-size:16px;">Export Video</h2>
+        <button type="submit" aria-label="Close" class="icon-btn">&times;</button>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="exportRes">Resolution</label>
+          <select id="exportRes" class="select">
+            <option value="1080p">1080p Full HD</option>
+            <option value="4K">4K Ultra HD</option>
+            <option value="720p">720p Draft</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="exportFmt">Format</label>
+          <select id="exportFmt" class="select">
+            <option value="MP4 (H.264)">MP4 (H.264)</option>
+            <option value="WebM (VP9)">WebM (VP9)</option>
+            <option value="SRT + MP4">MP4 + SRT Captions</option>
+          </select>
+        </div>
+      </div>
+      <div class="item-box" style="flex-direction:column;align-items:stretch;gap:4px;font-size:12px;">
+        <div class="row"><span class="sub">Project:</span><strong id="exportProjectName"></strong></div>
+        <div class="row"><span class="sub">Total length:</span><span id="exportLength" class="mono"></span></div>
+        <div class="row"><span class="sub">Aspect ratio:</span><span id="exportRatio" class="mono"></span></div>
+      </div>
+      <p id="exportStatus" class="success-text hidden"></p>
+      <div class="row" style="justify-content:flex-end;">
+        <button type="submit" class="btn">Cancel</button>
+        <button id="downloadSpecBtn" type="button" class="btn btn-primary">Download Project JSON</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const STORAGE_KEY = 'frameflow_studio_v1';
+    const PALETTES = [
+      ['#0f766e', '#14b8a6', '#f59e0b'],
+      ['#1d4ed8', '#60a5fa', '#e0f2fe'],
+      ['#7c3aed', '#ec4899', '#fbbf24'],
+      ['#065f46', '#34d399', '#a7f3d0'],
+      ['#be123c', '#fb7185', '#fde68a'],
+      ['#334155', '#38bdf8', '#f8fafc'],
+    ];
+    const DEFAULT_PROVIDERS = [
+      { id: 'veo', name: 'Google Veo 3.1', desc: 'Photoreal 4K clips with native dialogue & audio', enabled: true },
+      { id: 'runway', name: 'Runway Gen-4.5', desc: 'Camera motion control & iterative editing', enabled: false },
+      { id: 'ltx', name: 'LTX-2.5', desc: 'Open-weights multi-shot HDR storytelling', enabled: true },
+      { id: 'kling', name: 'Kling 4.0', desc: 'Long single-take human motion up to 30s', enabled: false },
+      { id: 'luma', name: 'Luma Ray3.2', desc: 'Keyframe-guided HDR transitions', enabled: false },
+    ];
+    const defaultState = () => ({
+      activeProjectId: 'proj-1',
+      projects: [{
+        id: 'proj-1',
+        title: 'Tropical Dawn — Launch Reel',
+        aspectRatio: '16:9',
+        musicTrack: 'Sunrise Ambient Pulse',
+        voiceStyle: 'Warm Documentary',
+        musicVol: 45,
+        captionsEnabled: true,
+        sfxEnabled: true,
+        duckEnabled: true,
+        scenes: [
+          { id: 'sc-1', title: 'Coastal Sunrise', prompt: 'Aerial drone gliding over turquoise coastline at sunrise, golden mist over palm trees', voiceover: 'Build your video ideas from anywhere—even when you are far from your desktop.', model: 'Veo 3.1', camera: 'Drone Flyover', style: 'Cinematic Film', duration: 5, palette: PALETTES[0] },
+          { id: 'sc-2', title: 'Studio Workspace', prompt: 'Minimalist creator desk with sunlit ocean window, sleek tablet showing storyboard cards', voiceover: 'Draft scripts, preview every shot, and switch between AI video models in one studio.', model: 'Runway Gen-4.5', camera: 'Slow Push-In', style: 'Minimalist Product', duration: 6, palette: PALETTES[1] },
+          { id: 'sc-3', title: 'Final Title Reveal', prompt: 'Bold luminous typography floating above soft twilight waves with warm amber rim light', voiceover: 'FrameFlow Studio. Your cloud-ready AI video creator.', model: 'LTX-2.5', camera: 'Static Tripod', style: 'Cinematic Film', duration: 5, palette: PALETTES[2] },
+        ],
+      }],
+      providers: DEFAULT_PROVIDERS,
+    });
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return parsed.projects?.length ? parsed : defaultState();
+      } catch { return defaultState(); }
+    }
+    let state = loadState();
+    let selectedSceneIndex = 0;
+    let isPlaying = false;
+    let playhead = 0;
+    let lastTick = 0;
+    let rafId = null;
+
+    const getProject = () => state.projects.find((p) => p.id === state.activeProjectId) || state.projects[0];
+    const getTotalDuration = (proj) => proj.scenes.reduce((sum, s) => sum + Number(s.duration || 0), 0);
+    const saveState = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const escapeHtml = (str) => String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
+        document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== target));
+        if (target === 'timeline') { resizeCanvas(); drawPreviewFrame(); }
+      });
+    });
+
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const isImg = btn.dataset.mode === 'image';
+        document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('btn-primary', b === btn));
+        document.getElementById('imageRefBox').classList.toggle('hidden', !isImg);
+      });
+    });
+
+    const durationRange = document.getElementById('durationRange');
+    durationRange.addEventListener('input', () => { document.getElementById('durationValue').textContent = `${durationRange.value}s`; });
+    document.getElementById('projectTitle').addEventListener('input', (e) => { getProject().title = e.target.value || 'Untitled Video'; saveState(); renderProjectsList(); });
+    document.getElementById('aspectRatioSelect').addEventListener('change', (e) => { getProject().aspectRatio = e.target.value; saveState(); resizeCanvas(); drawPreviewFrame(); });
+    document.getElementById('musicVol').addEventListener('input', (e) => { getProject().musicVol = Number(e.target.value); document.getElementById('musicVolLabel').textContent = `${e.target.value}%`; saveState(); });
+    ['captionsToggle', 'sfxToggle', 'duckToggle'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', (e) => {
+        const proj = getProject();
+        if (id === 'captionsToggle') proj.captionsEnabled = e.target.checked;
+        if (id === 'sfxToggle') proj.sfxEnabled = e.target.checked;
+        if (id === 'duckToggle') proj.duckEnabled = e.target.checked;
+        saveState(); drawPreviewFrame();
+      });
+    });
+    document.getElementById('musicTrackSelect').addEventListener('change', (e) => { getProject().musicTrack = e.target.value; saveState(); });
+    document.getElementById('voiceStyleSelect').addEventListener('change', (e) => { getProject().voiceStyle = e.target.value; saveState(); });
+
+    document.getElementById('newProjectBtn').addEventListener('click', () => {
+      const id = 'proj-' + Date.now();
+      state.projects.unshift({
+        id, title: `New Studio Project ${state.projects.length + 1}`, aspectRatio: '16:9',
+        musicTrack: 'Sunrise Ambient Pulse', voiceStyle: 'Warm Documentary', musicVol: 40,
+        captionsEnabled: true, sfxEnabled: true, duckEnabled: true,
+        scenes: [{ id: 'sc-' + Date.now(), title: 'Opening Hook', prompt: 'Bright wide shot introducing the main subject with smooth camera drift', voiceover: 'Here is your opening scene. Edit the prompt or add more scenes anytime.', model: 'Veo 3.1', camera: 'Slow Push-In', style: 'Cinematic Film', duration: 5, palette: PALETTES[Math.floor(Math.random() * PALETTES.length)] }],
+      });
+      state.activeProjectId = id; selectedSceneIndex = 0; playhead = 0; isPlaying = false;
+      saveState(); renderAll();
+    });
+
+    document.getElementById('generateSceneBtn').addEventListener('click', () => {
+      const prompt = document.getElementById('promptInput').value.trim();
+      if (!prompt) return;
+      const model = document.getElementById('modelSelect').value;
+      const camera = document.getElementById('cameraSelect').value;
+      const style = document.getElementById('styleSelect').value;
+      const duration = Number(durationRange.value);
+      const wrap = document.getElementById('genProgressWrap');
+      const bar = document.getElementById('genProgressBar');
+      const pctEl = document.getElementById('genProgressPct');
+      const txtEl = document.getElementById('genProgressText');
+      const btn = document.getElementById('generateSceneBtn');
+      wrap.classList.remove('hidden'); btn.disabled = true;
+      const steps = [[25, `Submitting prompt to ${model}...`], [58, 'Synthesizing motion keyframes...'], [85, 'Applying lighting & color pass...'], [100, 'Scene ready! Added to storyboard.']];
+      let i = 0;
+      const timer = setInterval(() => {
+        const [pct, msg] = steps[i++];
+        bar.style.width = `${pct}%`; pctEl.textContent = `${pct}%`; txtEl.textContent = msg;
+        if (i >= steps.length) {
+          clearInterval(timer);
+          const proj = getProject();
+          proj.scenes.push({ id: 'sc-' + Date.now(), title: prompt.split(',')[0].slice(0, 26) || `Scene ${proj.scenes.length + 1}`, prompt, voiceover: prompt.slice(0, 95) + (prompt.length > 95 ? '...' : ''), model, camera, style, duration, palette: PALETTES[proj.scenes.length % PALETTES.length] });
+          selectedSceneIndex = proj.scenes.length - 1;
+          saveState(); renderAll();
+          setTimeout(() => { wrap.classList.add('hidden'); bar.style.width = '0%'; btn.disabled = false; }, 500);
+        }
+      }, 260);
+    });
+
+    document.getElementById('autoScriptBtn').addEventListener('click', () => {
+      const idea = document.getElementById('promptInput').value.trim() || 'AI Video Story';
+      const proj = getProject();
+      const base = idea.split(/[,.]/)[0].slice(0, 32);
+      [
+        { title: 'Hook — ' + base.slice(0, 18), dur: 4, vo: `Introducing ${base}.`, cam: 'Drone Flyover', idx: 3 },
+        { title: 'Core Story', dur: 6, vo: 'See how every scene flows seamlessly from script to final cut.', cam: 'Slow Push-In', idx: 4 },
+        { title: 'Call to Action', dur: 5, vo: 'Ready to create anywhere? Open your studio from any device.', cam: 'Orbit Right', idx: 5 },
+      ].forEach((t) => proj.scenes.push({ id: 'sc-' + Date.now() + Math.random().toString(36).slice(2, 6), title: t.title, prompt: `${idea} — ${t.title.toLowerCase()}`, voiceover: t.vo, model: document.getElementById('modelSelect').value, camera: t.cam, style: document.getElementById('styleSelect').value, duration: t.dur, palette: PALETTES[t.idx % PALETTES.length] }));
+      saveState(); renderAll();
+    });
+
+    function renderAll() {
+      const proj = getProject();
+      const total = getTotalDuration(proj);
+      document.getElementById('projectTitle').value = proj.title;
+      document.getElementById('aspectRatioSelect').value = proj.aspectRatio;
+      document.getElementById('totalDurationLabel').textContent = `${total}s total`;
+      document.getElementById('sceneCountBadge').textContent = `${proj.scenes.length} scene${proj.scenes.length === 1 ? '' : 's'}`;
+      document.getElementById('musicTrackSelect').value = proj.musicTrack;
+      document.getElementById('voiceStyleSelect').value = proj.voiceStyle;
+      document.getElementById('musicVol').value = proj.musicVol;
+      document.getElementById('musicVolLabel').textContent = `${proj.musicVol}%`;
+      document.getElementById('captionsToggle').checked = proj.captionsEnabled;
+      document.getElementById('sfxToggle').checked = proj.sfxEnabled;
+      document.getElementById('duckToggle').checked = proj.duckEnabled;
+      const scrubber = document.getElementById('scrubber');
+      scrubber.max = Math.max(total, 1);
+      if (playhead > total) playhead = 0;
+      scrubber.value = playhead;
+      renderStoryboard(); renderTimelineTrack(); renderVoiceoverList(); renderProjectsList(); renderProvidersList();
+      resizeCanvas(); drawPreviewFrame();
+    }
+
+    function renderStoryboard() {
+      const proj = getProject();
+      const grid = document.getElementById('storyboardGrid');
+      grid.innerHTML = proj.scenes.map((s, idx) => {
+        const [c1, c2, c3] = s.palette || PALETTES[0];
+        return `
+          <article data-idx="${idx}" class="scene-card ${idx === selectedSceneIndex ? 'active' : ''}">
+            <div class="scene-thumb" style="background:linear-gradient(135deg,${c1},${c2} 68%,${c3});">
+              <div class="row"><span class="pill-dark">Scene ${idx + 1}</span><span class="pill-dark mono">${s.duration}s</span></div>
+              <strong style="font-size:12px;">${escapeHtml(s.title)}</strong>
+            </div>
+            <div class="scene-body">
+              <p class="scene-prompt">${escapeHtml(s.prompt)}</p>
+              <div class="row">
+                <span class="badge">${escapeHtml(s.model)}</span>
+                <div style="display:flex;gap:4px;">
+                  <button type="button" data-action="up" data-idx="${idx}" class="icon-btn" title="Move left">&larr;</button>
+                  <button type="button" data-action="down" data-idx="${idx}" class="icon-btn" title="Move right">&rarr;</button>
+                  <button type="button" data-action="del" data-idx="${idx}" class="icon-btn del" title="Delete">&times;</button>
+                </div>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+      grid.querySelectorAll('.scene-card').forEach((card) => {
+        card.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          const idx = Number(card.dataset.idx);
+          if (btn) {
+            e.stopPropagation();
+            const a = btn.dataset.action;
+            if (a === 'del' && proj.scenes.length > 1) { proj.scenes.splice(idx, 1); selectedSceneIndex = Math.max(0, Math.min(selectedSceneIndex, proj.scenes.length - 1)); }
+            if (a === 'up' && idx > 0) { [proj.scenes[idx - 1], proj.scenes[idx]] = [proj.scenes[idx], proj.scenes[idx - 1]]; selectedSceneIndex = idx - 1; }
+            if (a === 'down' && idx < proj.scenes.length - 1) { [proj.scenes[idx + 1], proj.scenes[idx]] = [proj.scenes[idx], proj.scenes[idx + 1]]; selectedSceneIndex = idx + 1; }
+            saveState(); renderAll(); return;
+          }
+          selectedSceneIndex = idx; renderStoryboard(); drawPreviewFrame();
+        });
+      });
+    }
+
+    function renderTimelineTrack() {
+      const proj = getProject();
+      let acc = 0;
+      const track = document.getElementById('timelineTrack');
+      track.innerHTML = proj.scenes.map((s, idx) => {
+        const start = acc; acc += Number(s.duration);
+        const [c1, c2] = s.palette || PALETTES[0];
+        return `
+          <div class="clip" data-start="${start}" style="width:${Math.max(135, s.duration * 26)}px">
+            <div class="clip-top" style="background:linear-gradient(90deg,${c1},${c2});">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${idx + 1}. ${escapeHtml(s.title)}</span>
+              <span class="mono" style="margin-left:6px;">${s.duration}s</span>
+            </div>
+            <div class="clip-bot">
+              <span>${escapeHtml(s.camera)}</span>
+              <button type="button" data-trim="${idx}" style="border:none;background:none;color:var(--primary);cursor:pointer;font-weight:600;">+1s</button>
+            </div>
+          </div>`;
+      }).join('');
+      track.querySelectorAll('.clip').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          const trim = e.target.closest('button[data-trim]');
+          if (trim) {
+            e.stopPropagation();
+            const i = Number(trim.dataset.trim);
+            proj.scenes[i].duration = proj.scenes[i].duration >= 12 ? 3 : Number(proj.scenes[i].duration) + 1;
+            saveState(); renderAll(); return;
+          }
+          playhead = Number(el.dataset.start); document.getElementById('scrubber').value = playhead; drawPreviewFrame();
+        });
+      });
+    }
+
+    function renderVoiceoverList() {
+      const proj = getProject();
+      const list = document.getElementById('voiceoverList');
+      list.innerHTML = proj.scenes.map((s, idx) => `
+        <div class="item-box" style="flex-direction:column;align-items:stretch;">
+          <div class="row" style="font-size:12px;"><strong>Scene ${idx + 1}: ${escapeHtml(s.title)}</strong><span class="mono sub">${s.duration}s</span></div>
+          <textarea data-vo="${idx}" rows="2" class="textarea">${escapeHtml(s.voiceover || '')}</textarea>
+        </div>`).join('');
+      list.querySelectorAll('textarea[data-vo]').forEach((ta) => {
+        ta.addEventListener('input', () => { proj.scenes[Number(ta.dataset.vo)].voiceover = ta.value; saveState(); drawPreviewFrame(); });
+      });
+    }
+
+    function renderProjectsList() {
+      const list = document.getElementById('projectsList');
+      list.innerHTML = state.projects.map((p) => {
+        const active = p.id === state.activeProjectId;
+        return `
+          <div class="item-box" style="${active ? 'border-color:var(--primary);' : ''}">
+            <div style="min-width:0;">
+              <strong style="font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.title)}</strong>
+              <span class="sub">${p.scenes.length} scenes • ${getTotalDuration(p)}s • ${p.aspectRatio}</span>
+            </div>
+            <button type="button" data-open-proj="${p.id}" class="btn ${active ? 'btn-primary' : ''}">${active ? 'Active' : 'Open'}</button>
+          </div>`;
+      }).join('');
+      list.querySelectorAll('button[data-open-proj]').forEach((btn) => {
+        btn.addEventListener('click', () => { state.activeProjectId = btn.dataset.openProj; selectedSceneIndex = 0; playhead = 0; saveState(); renderAll(); });
+      });
+    }
+
+    function renderProvidersList() {
+      const list = document.getElementById('providersList');
+      list.innerHTML = state.providers.map((pr) => `
+        <label class="item-box" style="cursor:pointer;">
+          <div><strong style="font-size:12px;display:block;">${escapeHtml(pr.name)}</strong><span class="sub">${escapeHtml(pr.desc)}</span></div>
+          <input type="checkbox" data-prov="${pr.id}" ${pr.enabled ? 'checked' : ''} />
+        </label>`).join('');
+      list.querySelectorAll('input[data-prov]').forEach((cb) => {
+        cb.addEventListener('change', () => { const item = state.providers.find((x) => x.id === cb.dataset.prov); if (item) item.enabled = cb.checked; saveState(); });
+      });
+    }
+
+    const canvas = document.getElementById('previewCanvas');
+    const ctx = canvas.getContext('2d');
+    function resizeCanvas() {
+      const r = getProject().aspectRatio;
+      if (r === '9:16') { canvas.width = 360; canvas.height = 640; }
+      else if (r === '1:1') { canvas.width = 480; canvas.height = 480; }
+      else { canvas.width = 768; canvas.height = 432; }
+      canvas.style.maxHeight = '420px';
+    }
+    function getSceneAtTime(t) {
+      const proj = getProject(); let acc = 0;
+      for (let i = 0; i < proj.scenes.length; i++) {
+        const s = proj.scenes[i];
+        if (t < acc + Number(s.duration) || i === proj.scenes.length - 1) return { scene: s, index: i, localT: Math.max(0, t - acc) };
+        acc += Number(s.duration);
+      }
+      return { scene: proj.scenes[0], index: 0, localT: 0 };
+    }
+    function wrapText(text, maxWidth) {
+      const words = String(text || '').split(' '); const lines = []; let line = '';
+      for (const word of words) {
+        const test = line ? line + ' ' + word : word;
+        if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = word; } else line = test;
+      }
+      if (line) lines.push(line); return lines.slice(0, 3);
+    }
+    function drawPreviewFrame() {
+      const proj = getProject(); const total = getTotalDuration(proj);
+      const { scene, index, localT } = getSceneAtTime(playhead);
+      const w = canvas.width, h = canvas.height;
+      const [c1, c2, c3] = scene.palette || PALETTES[0];
+      const progress = Math.min(1, localT / Math.max(1, scene.duration));
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, c1); grad.addColorStop(0.65, c2); grad.addColorStop(1, c3);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+      const rad = ctx.createRadialGradient(w * (0.25 + 0.5 * progress), h * 0.35, 10, w * 0.5, h * 0.4, w * 0.45);
+      rad.addColorStop(0, 'rgba(255,255,255,0.28)'); rad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = rad; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(0,0,0,0.48)'; ctx.fillRect(16, 16, Math.min(w - 32, 270), 28);
+      ctx.fillStyle = '#fff'; ctx.font = '600 13px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(`Scene ${index + 1} • ${scene.model} • ${scene.camera}`, 26, 35);
+      ctx.font = `700 ${Math.max(18, Math.round(w * 0.042))}px sans-serif`; ctx.textAlign = 'center';
+      ctx.fillText(scene.title, w / 2, h * 0.47);
+      ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = '500 13px sans-serif';
+      ctx.fillText(scene.style, w / 2, h * 0.47 + 26);
+      if (proj.captionsEnabled && scene.voiceover) {
+        ctx.font = '600 14px sans-serif';
+        const lines = wrapText(scene.voiceover, w - 72);
+        const boxH = lines.length * 20 + 18, boxY = h - boxH - 18;
+        ctx.fillStyle = 'rgba(0,0,0,0.68)'; ctx.fillRect(24, boxY, w - 48, boxH);
+        ctx.fillStyle = '#fff'; lines.forEach((ln, i) => ctx.fillText(ln, w / 2, boxY + 23 + i * 20));
+      }
+      document.getElementById('previewMeta').textContent = `${proj.aspectRatio} • ${playhead.toFixed(1)}s / ${total.toFixed(1)}s`;
+      document.getElementById('timecode').textContent = `${String(Math.floor(playhead / 60)).padStart(2, '0')}:${(playhead % 60).toFixed(1).padStart(4, '0')}`;
+    }
+    function stepPlayback(ts) {
+      if (!isPlaying) return;
+      if (!lastTick) lastTick = ts;
+      playhead += (ts - lastTick) / 1000; lastTick = ts;
+      if (playhead >= getTotalDuration(getProject())) { playhead = 0; isPlaying = false; document.getElementById('playPauseBtn').textContent = 'Play'; }
+      document.getElementById('scrubber').value = playhead; drawPreviewFrame();
+      if (isPlaying) rafId = requestAnimationFrame(stepPlayback);
+    }
+    document.getElementById('playPauseBtn').addEventListener('click', () => {
+      isPlaying = !isPlaying; document.getElementById('playPauseBtn').textContent = isPlaying ? 'Pause' : 'Play';
+      if (isPlaying) { lastTick = 0; rafId = requestAnimationFrame(stepPlayback); } else if (rafId) cancelAnimationFrame(rafId);
+    });
+    document.getElementById('restartBtn').addEventListener('click', () => { playhead = 0; document.getElementById('scrubber').value = 0; drawPreviewFrame(); });
+    document.getElementById('scrubber').addEventListener('input', (e) => { playhead = Number(e.target.value); drawPreviewFrame(); });
+
+    const exportDialog = document.getElementById('exportDialog');
+    document.getElementById('openExportBtn').addEventListener('click', () => {
+      const proj = getProject();
+      document.getElementById('exportProjectName').textContent = proj.title;
+      document.getElementById('exportLength').textContent = `${getTotalDuration(proj)}s`;
+      document.getElementById('exportRatio').textContent = proj.aspectRatio;
+      document.getElementById('exportStatus').classList.add('hidden');
+      exportDialog.showModal();
+    });
+    exportDialog.addEventListener('click', (e) => { if (e.target === exportDialog) exportDialog.close(); });
+    document.getElementById('downloadSpecBtn').addEventListener('click', () => {
+      const proj = getProject();
+      const blob = new Blob([JSON.stringify(proj, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob); const a = document.createElement('a');
+      a.href = url; a.download = `${proj.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'video-project'}.json`;
+      a.click(); URL.revokeObjectURL(url);
+      const st = document.getElementById('exportStatus');
+      st.textContent = 'Project blueprint JSON downloaded.'; st.classList.remove('hidden');
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

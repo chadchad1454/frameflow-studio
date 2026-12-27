@@ -1,0 +1,13 @@
+{
+  "name": "frameflow-studio",
+  "version": "1.0.0",
+  "description": "FrameFlow — Web-based AI Video Generator Studio",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>What If: Zombie Apocalypse in PH Typhoon Season — Animated Reel</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080c14;
+      --card: #111827;
+      --border: #243044;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --red: #ef4444;
+      --accent: #facc15;
+      --cream: #fef3c7;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #172033 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 12px;
+    }
+    header {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    .sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    a.btn, button.btn {
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 8px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.btn:hover, a.btn:hover { border-color: var(--red); }
+    button.btn-primary {
+      background: var(--red);
+      border-color: var(--red);
+      color: #ffffff;
+    }
+    button.btn:disabled { opacity: 0.6; cursor: wait; }
+    .reel-frame {
+      width: min(92vw, 385px);
+      aspect-ratio: 9 / 16;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.68);
+      background: #080c14;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+    .controls {
+      width: min(92vw, 385px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    input[type="range"] { flex: 1; accent-color: var(--red); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+    #status { margin: 0; font-size: 12px; color: var(--accent); min-height: 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>What If: Zombie Apocalypse in PH Typhoon Season</h1>
+      <p class="sub">2.5D Illustrated Explainer Animation • 9:16 Vertical • 52s</p>
+    </div>
+    <a class="btn" href="./index.html">&larr; FrameFlow Studio</a>
+  </header>
+
+  <div class="reel-frame">
+    <canvas id="stage" width="720" height="1280"></canvas>
+  </div>
+
+  <div class="controls">
+    <div class="row">
+      <button id="playBtn" class="btn btn-primary" type="button">Play</button>
+      <button id="restartBtn" class="btn" type="button">Restart</button>
+      <input id="scrubber" type="range" min="0" max="52" step="0.05" value="0" aria-label="Playhead" />
+      <span id="timecode" class="mono">00:00.0</span>
+    </div>
+    <div class="row" style="justify-content:space-between;">
+      <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
+        <input id="soundToggle" type="checkbox" checked /> Audio &amp; SFX
+      </label>
+      <button id="recordBtn" class="btn btn-primary" type="button">Record &amp; Download (.webm)</button>
+    </div>
+    <p id="status"></p>
+  </div>
+
+  <script>
+    const DURATION = 52;
+    const W = 720, H = 1280;
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('status');
+
+    // 12-beat Nik Frames style Pinoy survival script
+    const BEATS = [
+      { id: 1, s: 0, e: 3, day: 'DAY 0 • 19:30', cap: 'ZOMBIE OUTBREAK DURING A', red: 'TYPHOON?', vo: 'What if a zombie outbreak hit the Philippines during a typhoon?' },
+      { id: 2, s: 3, e: 6, day: 'DAY 0 • 20:10', cap: 'TV SAID JUST A LOCALIZED', red: 'FLU', vo: 'The TV says stay calm—just a localized flu. Then Signal number 3 hits.' },
+      { id: 3, s: 6, e: 9, day: 'DAY 0 • 21:00', cap: 'FIRST PROBLEM:', red: 'BROWNOUT', vo: 'First problem? Brownout. No Wi-Fi. No warning.' },
+      { id: 4, s: 9, e: 12, day: 'DAY 0 • 21:15', cap: 'FILL EVERY DRUM &', red: 'TIMBA', vo: 'Smart move: fill every timba and drum before water pressure dies.' },
+      { id: 5, s: 12, e: 16, day: 'DAY 1 • 06:30', cap: 'ZOMBIES SLIPPING IN', red: 'TSINELAS', vo: 'Dawn check: the street is flooded—and zombies can barely walk in tsinelas.' },
+      { id: 6, s: 16, e: 20, day: 'DAY 1 • 14:00', cap: 'HEAT + HUMIDITY: 3X', red: 'FASTER ROT', vo: 'Here is the science: heat and humidity destroy dead tissue three times faster.' },
+      { id: 7, s: 20, e: 24, day: 'DAY 2 • 09:00', cap: 'BY DAY 2: TROPICAL', red: 'DECAY', vo: 'By Day 2, tropical rot and mosquitoes finish half the job.' },
+      { id: 8, s: 24, e: 29, day: 'DAY 4 • 16:40', cap: 'BAMBOO, SOLAR &', red: 'SARDINAS', vo: 'You reinforce the roof with bamboo, stock sardinas, and rig a solar light.' },
+      { id: 9, s: 29, e: 34, day: 'DAY 7 • 08:15', cap: 'TOO STIFF TO CLIMB', red: 'STAIRS', vo: 'Day 7. The flood recedes. The zombies are too stiff to climb the stairs.' },
+      { id: 10, s: 34, e: 40, day: 'DAY 30 • 18:00', cap: 'THE BARANGAY USES', red: 'DISKARTE', vo: 'By Day 30, the barangay outlasts the apocalypse using pure diskarte.' },
+      { id: 11, s: 40, e: 46, day: 'DAY 60 • 07:00', cap: 'TUBIG, ROOF &', red: 'KAPE', vo: 'No high-tech bunker needed—just tubig, a roof, and good neighbors.' },
+      { id: 12, s: 46, e: 52, day: 'DAY 60 • END', cap: 'WHICH PINOY ITEM', red: 'FIRST?', vo: 'Which Pinoy item are you grabbing first? Comment below!' },
+    ];
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+    }
+
+    // Outlined Oversimplified / Nik Frames style cartoon hero
+    function drawHero(x, y, scale, t, opts = {}) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      const bob = Math.sin(t * 5) * (opts.still ? 1 : 4);
+      const armWave = opts.wave ? Math.sin(t * 8) * 0.45 : Math.sin(t * 3) * 0.08;
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath(); ctx.ellipse(0, 128, 42, 11, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Legs
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-16, 70 + bob); ctx.lineTo(-22, 122); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(16, 70 + bob); ctx.lineTo(22, 122); ctx.stroke();
+      // Tsinelas
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath(); ctx.ellipse(-26, 124, 15, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(26, 124, 15, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Torso (jacket/shirt)
+      ctx.fillStyle = opts.shirt || '#0f766e';
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 6;
+      roundRect(-36, -6 + bob, 72, 82, 22);
+      ctx.fill(); ctx.stroke();
+
+      // Left arm
+      ctx.save();
+      ctx.translate(-34, 8 + bob);
+      ctx.rotate(0.28);
+      ctx.fillStyle = opts.shirt || '#0f766e';
+      roundRect(-14, 0, 24, 62, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f1c29b';
+      ctx.beginPath(); ctx.arc(-2, 64, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+
+      // Right arm
+      ctx.save();
+      ctx.translate(34, 8 + bob);
+      ctx.rotate(opts.wave ? -2.2 + armWave : -0.25 + armWave);
+      ctx.fillStyle = opts.shirt || '#0f766e';
+      roundRect(-10, 0, 24, 62, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f1c29b';
+      ctx.beginPath(); ctx.arc(2, 64, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (opts.mug) {
+        ctx.fillStyle = '#fef3c7';
+        roundRect(-14, 48, 28, 30, 5); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+
+      // Head
+      ctx.fillStyle = '#f1c29b';
+      ctx.beginPath(); ctx.arc(0, -48 + bob, 44, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Hair
+      ctx.fillStyle = '#1e1b18';
+      ctx.beginPath();
+      ctx.arc(0, -56 + bob, 45, Math.PI * 0.92, Math.PI * 2.08);
+      ctx.quadraticCurveTo(22, -74 + bob, -10, -70 + bob);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Eyes
+      const blink = Math.sin(t * 1.9) > 0.96;
+      ctx.fillStyle = '#0f172a';
+      if (blink) {
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-22, -46 + bob); ctx.lineTo(-10, -46 + bob); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(10, -46 + bob); ctx.lineTo(22, -46 + bob); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.ellipse(-15, -46 + bob, 6, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(15, -46 + bob, 6, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(-13, -49 + bob, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(17, -49 + bob, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Mouth
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4;
+      ctx.beginPath();
+      if (opts.smile) ctx.arc(0, -30 + bob, 14, 0.15 * Math.PI, 0.85 * Math.PI);
+      else if (opts.shock) ctx.ellipse(0, -24 + bob, 9, 12, 0, 0, Math.PI * 2);
+      else { ctx.moveTo(-10, -26 + bob); ctx.lineTo(10, -26 + bob); }
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawZombie(x, y, scale, t, tilt = 0) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      ctx.scale(scale, scale);
+      const sway = Math.sin(t * 4) * 5;
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 6;
+      // Legs
+      ctx.beginPath(); ctx.moveTo(-14, 66); ctx.lineTo(-24, 118); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(14, 66); ctx.lineTo(26, 118); ctx.stroke();
+      // Slipper
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.ellipse(-28, 120, 14, 6, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Body
+      ctx.fillStyle = '#475569';
+      roundRect(-34, -4 + sway * 0.4, 68, 76, 18); ctx.fill(); ctx.stroke();
+      // Outstretched zombie arms
+      ctx.fillStyle = '#84a98c';
+      roundRect(22, 8, 56, 20, 10); ctx.fill(); ctx.stroke();
+      roundRect(18, 28, 50, 18, 9); ctx.fill(); ctx.stroke();
+      // Head
+      ctx.fillStyle = '#84a98c';
+      ctx.beginPath(); ctx.arc(0, -44 + sway * 0.4, 40, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Goofy zombie eyes
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(-12, -46 + sway * 0.4, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(14, -42 + sway * 0.4, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(-12, -46 + sway * 0.4, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(14, -42 + sway * 0.4, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawRain(t, count = 65, alpha = 0.35) {
+      ctx.strokeStyle = `rgba(186,230,253,${alpha})`;
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < count; i++) {
+        const rx = ((i * 97 - t * 280) % W + W) % W;
+        const ry = ((i * 151 + t * 980) % H + H) % H;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 14, ry + 42); ctx.stroke();
+      }
+    }
+
+    function drawHouse(x, y, w, h, roofCol, lit) {
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 5;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = roofCol;
+      ctx.beginPath();
+      ctx.moveTo(x - 18, y); ctx.lineTo(x + w / 2, y - 58); ctx.lineTo(x + w + 18, y);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Window
+      if (lit) {
+        ctx.fillStyle = 'rgba(250,204,21,0.28)';
+        ctx.beginPath(); ctx.arc(x + w / 2, y + h * 0.45, 58, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#facc15';
+      } else {
+        ctx.fillStyle = '#1e293b';
+      }
+      ctx.fillRect(x + w * 0.3, y + h * 0.25, w * 0.4, h * 0.35);
+      ctx.strokeRect(x + w * 0.3, y + h * 0.25, w * 0.4, h * 0.35);
+    }
+
+    function drawPalm(x, y, s, t) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      const sway = Math.sin(t * 2.4 + x * 0.02) * 10;
+      ctx.strokeStyle = '#451a03'; ctx.lineWidth = 20; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(20, -110, sway, -210); ctx.stroke();
+      ctx.strokeStyle = '#14532d'; ctx.lineWidth = 14;
+      [-1.1, -0.5, 0.3, 0.9, 1.4].forEach((a) => {
+        ctx.beginPath();
+        ctx.moveTo(sway, -210);
+        ctx.quadraticCurveTo(sway + Math.cos(a) * 65, -240 + Math.sin(a) * 12, sway + Math.cos(a) * 115, -175 + Math.abs(Math.sin(a)) * 30);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function drawHudAndCaptions(beat, p) {
+      // Top-left cream odometer badge (Nik Frames signature)
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      roundRect(36, 48, 250, 56, 28); ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 5;
+      roundRect(30, 42, 250, 56, 28); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 24px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(beat.day, 54, 79);
+      ctx.restore();
+
+      // Beat progress bar across top right
+      const segW = 24, gap = 5, startX = W - (BEATS.length * (segW + gap)) - 24;
+      for (let i = 0; i < BEATS.length; i++) {
+        ctx.fillStyle = i < beat.id ? '#ef4444' : 'rgba(255,255,255,0.28)';
+        ctx.fillRect(startX + i * (segW + gap), 64, segW, 8);
+      }
+
+      // Bottom dark gradient scrim for crisp caption contrast
+      const sc = ctx.createLinearGradient(0, H - 300, 0, H);
+      sc.addColorStop(0, 'rgba(0,0,0,0)');
+      sc.addColorStop(1, 'rgba(0,0,0,0.78)');
+      ctx.fillStyle = sc; ctx.fillRect(0, H - 300, W, 300);
+
+      // Kinetic bold uppercase caption with RED keyword highlight
+      const popScale = Math.min(1, 0.88 + p * 0.45);
+      ctx.save();
+      ctx.translate(W / 2, H - 150);
+      ctx.scale(popScale, popScale);
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(0,0,0,0.95)';
+      ctx.lineWidth = 12;
+      ctx.font = '900 44px sans-serif';
+      ctx.strokeText(beat.cap, 0, -28);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(beat.cap, 0, -28);
+
+      ctx.font = '900 58px sans-serif';
+      ctx.strokeText(beat.red, 0, 38);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillText(beat.red, 0, 38);
+      ctx.restore();
+    }
+
+    function renderAt(t) {
+      const idx = Math.max(0, BEATS.findIndex((b) => t >= b.s && t < b.e));
+      const beat = BEATS[idx === -1 ? BEATS.length - 1 : idx];
+      const local = Math.max(0, t - beat.s);
+      const p = Math.min(1, local / Math.max(0.1, beat.e - beat.s));
+
+      // Subtle 2.5D Ken Burns zoom on every beat
+      ctx.save();
+      const zoom = 1.0 + p * 0.07;
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-W / 2, -H / 2);
+
+      if (beat.id === 1) {
+        // Rainy typhoon neighborhood + lightning
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#0f172a'); g.addColorStop(0.55, '#1e3a5f'); g.addColorStop(1, '#0b1120');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        if (Math.sin(t * 9) > 0.92) {
+          ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(0, 0, W, H);
+        }
+        drawPalm(110, 960, 1.3, t); drawPalm(620, 950, 1.2, t);
+        drawHouse(90, 740, 210, 190, '#7c2d12', true);
+        drawHouse(390, 760, 220, 175, '#1e3a8a', true);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 920, W, 360);
+        drawRain(t, 80, 0.42);
+      } else if (beat.id === 2) {
+        // CRT TV News Broadcast bezel
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, W, H);
+        drawHero(170, 920, 1.0, t, { shock: true });
+        // CRT TV frame
+        ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 14;
+        roundRect(90, 250, 540, 390, 42); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#082f49'; roundRect(126, 286, 468, 318, 22); ctx.fill();
+        // Simulated Philippines outbreak map blobs
+        ctx.fillStyle = 'rgba(239,68,68,0.8)';
+        const pulse = 1 + Math.sin(t * 8) * 0.18;
+        ctx.beginPath(); ctx.arc(360, 395, 28 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(410, 470, 22 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(345, 520, 34 * pulse, 0, Math.PI * 2); ctx.fill();
+        // LIVE badge
+        ctx.fillStyle = '#ef4444'; roundRect(148, 306, 98, 36, 8); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = '900 22px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('• LIVE', 197, 332);
+        ctx.fillStyle = '#fff'; ctx.font = '800 24px sans-serif';
+        ctx.fillText('OUTBREAK CONTAINED', 360, 580);
+      } else if (beat.id === 3) {
+        // Sudden brownout darkness + phone flashlight beam
+        ctx.fillStyle = '#030712'; ctx.fillRect(0, 0, W, H);
+        const cone = ctx.createRadialGradient(360, 620, 20, 360, 620, 320);
+        cone.addColorStop(0, 'rgba(254,240,138,0.65)');
+        cone.addColorStop(0.5, 'rgba(56,189,248,0.18)');
+        cone.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = cone; ctx.fillRect(0, 0, W, H);
+        drawHero(360, 740, 1.4, t, { shock: true });
+        ctx.fillStyle = '#ef4444'; ctx.font = '900 42px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('NO SIGNAL • 0% WI-FI', 360, 360);
+      } else if (beat.id === 4) {
+        // Filling drums & timba with animated water level
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#0f172a'); g.addColorStop(1, '#164e63');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        const level = Math.round(40 + p * 60);
+        [170, 360, 550].forEach((bx, bi) => {
+          const bw = 135, bh = 250, by = 520;
+          ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 8;
+          roundRect(bx - bw / 2, by, bw, bh, 20); ctx.fill(); ctx.stroke();
+          const wh = (bh - 16) * (Math.min(100, level + bi * 4) / 100);
+          ctx.fillStyle = '#0ea5e9';
+          roundRect(bx - bw / 2 + 8, by + bh - 8 - wh, bw - 16, wh, 12); ctx.fill();
+        });
+        ctx.fillStyle = '#fef08a'; ctx.font = '900 66px ui-monospace, monospace'; ctx.textAlign = 'center';
+        ctx.fillText(`${level}% FULL`, 360, 390);
+      } else if (beat.id === 5) {
+        // Flooded street + zombies in tsinelas + binocular mask
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#475569'); g.addColorStop(0.55, '#94a3b8'); g.addColorStop(1, '#0284c7');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        drawHouse(40, 480, 210, 200, '#7f1d1d', false);
+        drawHouse(470, 490, 210, 190, '#1e3a8a', false);
+        // Flood water
+        ctx.fillStyle = 'rgba(14,165,233,0.72)'; ctx.fillRect(0, 680, W, 600);
+        drawZombie(260, 640, 1.05, t, -0.22 + Math.sin(t * 5) * 0.14);
+        drawZombie(470, 660, 0.95, t, 0.25 + Math.cos(t * 4) * 0.12);
+        // Binocular overlay mask
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.88)';
+        ctx.beginPath();
+        ctx.rect(0, 0, W, H);
+        ctx.arc(245, 560, 195, 0, Math.PI * 2, true);
+        ctx.arc(475, 560, 195, 0, Math.PI * 2, true);
+        ctx.fill();
+        ctx.restore();
+      } else if (beat.id === 6) {
+        // Split-screen biology cutaway (34°C • 85% HUMIDITY)
+        ctx.fillStyle = '#14532d'; ctx.fillRect(0, 0, W, H / 2);
+        // Cartoon microbes zooming around
+        for (let m = 0; m < 10; m++) {
+          const mx = 120 + ((m * 117 + t * 90) % 480);
+          const my = 180 + Math.sin(t * 3 + m) * 140;
+          ctx.fillStyle = m % 2 ? '#84cc16' : '#facc15';
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(mx, my, 24 + (m % 3) * 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        // Bottom blazing tropical sun scene
+        const g = ctx.createLinearGradient(0, H / 2, 0, H);
+        g.addColorStop(0, '#f97316'); g.addColorStop(1, '#7c2d12');
+        ctx.fillStyle = g; ctx.fillRect(0, H / 2, W, H / 2);
+        ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(540, 770, 68, 0, Math.PI * 2); ctx.fill();
+        drawZombie(290, 910, 1.0, t, 1.45);
+        // Split divider + badge
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, H / 2 - 6, W, 12);
+        ctx.fillStyle = '#ef4444'; roundRect(150, H / 2 - 36, 420, 64, 16); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = '900 32px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('34°C • 85% HUMIDITY', 360, H / 2 + 8);
+      } else if (beat.id === 7) {
+        // Tilted B&W censor card ("YOU DON'T WANNA SEE THIS")
+        ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, W, H);
+        drawZombie(360, 720, 1.25, t, 1.4);
+        // Green stink waves
+        ctx.strokeStyle = '#84cc16'; ctx.lineWidth = 8;
+        for (let s = 0; s < 3; s++) {
+          const sx = 250 + s * 110;
+          ctx.beginPath();
+          ctx.moveTo(sx, 620);
+          ctx.quadraticCurveTo(sx + Math.sin(t * 7 + s) * 28, 520, sx, 430);
+          ctx.stroke();
+        }
+        ctx.save();
+        ctx.translate(360, 620); ctx.rotate(-0.11);
+        ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 8;
+        roundRect(-250, -90, 500, 180, 16); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = '900 42px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText("YOU DON'T WANNA", 0, -14);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText('SEE THIS', 0, 46);
+        ctx.restore();
+      } else if (beat.id === 8) {
+        // Fast-forward >> roof fortification montage
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#1e293b'); g.addColorStop(1, '#475569');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        // Horizontal speed lines
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 5;
+        for (let i = 0; i < 14; i++) {
+          const lx = ((i * 170 + t * 900) % (W + 200)) - 100;
+          ctx.beginPath(); ctx.moveTo(lx, 180 + i * 70); ctx.lineTo(lx + 110, 180 + i * 70); ctx.stroke();
+        }
+        // Corrugated roof
+        ctx.fillStyle = '#7f1d1d'; ctx.fillRect(0, 770, W, 510);
+        // Stacked sardinas cans
+        ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 5;
+        roundRect(500, 710, 78, 60, 8); ctx.fill(); ctx.stroke();
+        roundRect(512, 650, 78, 60, 8); ctx.fill(); ctx.stroke();
+        drawHero(290, 660, 1.35, t * 2.2, { smile: true, shirt: '#f59e0b' });
+        ctx.fillStyle = '#facc15'; ctx.font = '900 72px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('>> 4×', 540, 320);
+      } else if (beat.id === 9) {
+        // Quiet golden morning + MANOK arrow callout
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#38bdf8'); g.addColorStop(0.55, '#fde68a'); g.addColorStop(1, '#166534');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(0, 760, W, 38);
+        // Cartoon rooster
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.ellipse(360, 710, 48, 34, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(392, 665, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Red MANOK arrow label
+        ctx.fillStyle = '#ef4444'; ctx.font = '900 44px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('MANOK', 360, 520);
+        ctx.beginPath(); ctx.moveTo(360, 540); ctx.lineTo(360, 625); ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 10; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(335, 600); ctx.lineTo(360, 632); ctx.lineTo(385, 600); ctx.fill();
+      } else if (beat.id === 10) {
+        // Day 30 peaceful glowing barangay
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#0f172a'); g.addColorStop(0.55, '#1e3a8a'); g.addColorStop(1, '#065f46');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(580, 270, 48, 0, Math.PI * 2); ctx.fill();
+        drawHouse(50, 650, 185, 175, '#7c2d12', true);
+        drawHouse(265, 620, 200, 205, '#b45309', true);
+        drawHouse(495, 655, 185, 170, '#1e3a8a', true);
+        drawPalm(100, 960, 1.0, t); drawPalm(640, 960, 1.1, t);
+      } else {
+        // Day 60 bright sunny finale + waving hero with coffee mug
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#0284c7'); g.addColorStop(0.58, '#bae6fd'); g.addColorStop(1, '#15803d');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(560, 260, 64, 0, Math.PI * 2); ctx.fill();
+        drawPalm(120, 900, 1.15, t);
+        drawHero(360, 690, 1.65, t, { smile: true, wave: true, mug: true, shirt: '#0f766e' });
+      }
+
+      ctx.restore();
+      drawHudAndCaptions(beat, p);
+      document.getElementById('timecode').textContent = `00:${t.toFixed(1).padStart(4, '0')}`;
+      document.getElementById('scrubber').value = t;
+    }
+
+    // Zero-cost Web Audio tension/acoustic soundtrack + beat cut SFX + browser TTS voiceover
+    let audioCtx = null, musicTimer = null, masterGain = null, audioDest = null, lastBeat = -1;
+    function stopAudio() {
+      if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      lastBeat = -1;
+    }
+    function playCutSfx() {
+      if (!audioCtx || !masterGain || !document.getElementById('soundToggle').checked) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.09);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.32, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(g); g.connect(masterGain);
+      osc.start(now); osc.stop(now + 0.13);
+    }
+    function startAudio(forRec) {
+      stopAudio();
+      if (!document.getElementById('soundToggle').checked) return null;
+      const Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor) return null;
+      if (!audioCtx) audioCtx = new Ctor();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (masterGain) { try { masterGain.disconnect(); } catch {} }
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.18;
+      masterGain.connect(audioCtx.destination);
+      if (forRec) { audioDest = audioCtx.createMediaStreamDestination(); masterGain.connect(audioDest); }
+      else audioDest = null;
+
+      const notes = [146.83, 174.61, 220.00, 196.00];
+      let step = 0;
+      const tick = () => {
+        if (!audioCtx || !masterGain) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[step % notes.length], now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.28, now + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(g); g.connect(masterGain);
+        osc.start(now); osc.stop(now + 0.5);
+        step++;
+      };
+      tick();
+      musicTimer = setInterval(tick, 480);
+      return audioDest ? audioDest.stream : null;
+    }
+
+    let playhead = 0, playing = false, lastTs = 0, raf = null;
+    function syncBeat(t, speak) {
+      const b = BEATS.find((x) => t >= x.s && t < x.e) || BEATS[BEATS.length - 1];
+      if (b.id !== lastBeat) {
+        lastBeat = b.id;
+        playCutSfx();
+        if (speak && 'speechSynthesis' in window && document.getElementById('soundToggle').checked) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(b.vo);
+          u.rate = 1.08;
+          window.speechSynthesis.speak(u);
+        }
+      }
+    }
+
+    function loop(ts) {
+      if (!playing) return;
+      if (!lastTs) lastTs = ts;
+      playhead += (ts - lastTs) / 1000; lastTs = ts;
+      if (playhead >= DURATION) {
+        playhead = 0; playing = false; stopAudio();
+        document.getElementById('playBtn').textContent = 'Play';
+      } else syncBeat(playhead, true);
+      renderAt(playhead);
+      if (playing) raf = requestAnimationFrame(loop);
+    }
+
+    document.getElementById('playBtn').addEventListener('click', () => {
+      playing = !playing;
+      document.getElementById('playBtn').textContent = playing ? 'Pause' : 'Play';
+      if (playing) { startAudio(false); lastBeat = -1; syncBeat(playhead, true); lastTs = 0; raf = requestAnimationFrame(loop); }
+      else { stopAudio(); if (raf) cancelAnimationFrame(raf); }
+    });
+    document.getElementById('restartBtn').addEventListener('click', () => { playhead = 0; lastBeat = -1; renderAt(0); });
+    document.getElementById('scrubber').addEventListener('input', (e) => { playhead = Number(e.target.value); lastBeat = -1; renderAt(playhead); });
+
+    document.getElementById('recordBtn').addEventListener('click', () => {
+      const btn = document.getElementById('recordBtn');
+      if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+        statusEl.textContent = 'Your browser does not support WebM recording.';
+        return;
+      }
+      playing = false; if (raf) cancelAnimationFrame(raf);
+      playhead = 0; renderAt(0);
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+        ? 'video/webm;codecs=vp9,opus'
+        : MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+      const vStream = canvas.captureStream(30);
+      const aStream = startAudio(true);
+      const tracks = [...vStream.getVideoTracks()];
+      if (aStream) tracks.push(...aStream.getAudioTracks());
+      const recorder = new MediaRecorder(new MediaStream(tracks), { mimeType: mime });
+      const chunks = [];
+      recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+      recorder.onstop = () => {
+        stopAudio();
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'ph-typhoon-zombie-reel.webm'; a.click();
+        URL.revokeObjectURL(url);
+        btn.disabled = false; btn.textContent = 'Record & Download (.webm)';
+        statusEl.textContent = 'Downloaded ph-typhoon-zombie-reel.webm!';
+      };
+      btn.disabled = true; btn.textContent = 'Recording 52s...';
+      statusEl.textContent = 'Recording 52s Reel with music & SFX—keep this tab open.';
+      recorder.start();
+      const t0 = performance.now();
+      function recTick(now) {
+        playhead = Math.min(DURATION, (now - t0) / 1000);
+        syncBeat(playhead, false);
+        renderAt(playhead);
+        if (playhead < DURATION) requestAnimationFrame(recTick);
+        else setTimeout(() => recorder.stop(), 160);
+      }
+      requestAnimationFrame(recTick);
+    });
+
+    renderAt(0.5);
+  </script>
+</body>
+</html>

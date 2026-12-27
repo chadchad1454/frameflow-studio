@@ -174,8 +174,9 @@
               <option value="9:16">9:16 Vertical (Shorts)</option>
               <option value="1:1">1:1 Square</option>
             </select>
+            <button id="newReelBtn" class="btn" type="button">+ New 9:16 Reel</button>
             <button id="newProjectBtn" class="btn" type="button">+ New Project</button>
-            <button id="openExportBtn" class="btn btn-primary" type="button">Export Video</button>
+            <button id="openExportBtn" class="btn btn-primary" type="button">Export Reel</button>
           </div>
         </div>
 
@@ -411,7 +412,8 @@
       <p id="exportStatus" class="success-text hidden"></p>
       <div class="row" style="justify-content:flex-end;">
         <button type="submit" class="btn">Cancel</button>
-        <button id="downloadSpecBtn" type="button" class="btn btn-primary">Download Project JSON</button>
+        <button id="downloadSpecBtn" type="button" class="btn">Download JSON</button>
+        <button id="recordReelBtn" type="button" class="btn btn-primary">Record &amp; Download Reel (.webm)</button>
       </div>
     </form>
   </dialog>
@@ -517,6 +519,23 @@
       });
       state.activeProjectId = id; selectedSceneIndex = 0; playhead = 0; isPlaying = false;
       saveState(); renderAll();
+    });
+
+    document.getElementById('newReelBtn').addEventListener('click', () => {
+      const id = 'proj-' + Date.now();
+      state.projects.unshift({
+        id, title: `Vertical Reel ${state.projects.length + 1}`, aspectRatio: '9:16',
+        musicTrack: 'Minimal Tech Drive', voiceStyle: 'Conversational Creator', musicVol: 50,
+        captionsEnabled: true, sfxEnabled: true, duckEnabled: true,
+        scenes: [
+          { id: 'sc-' + Date.now() + 'a', title: 'Stop Scrolling', prompt: 'Fast dynamic zoom into bold glowing title card with vibrant energy', voiceover: 'Here is a quick 3-step tip you can use right now.', model: 'Veo 3.1', camera: 'Slow Push-In', style: 'Cyberpunk Neon', duration: 3, palette: PALETTES[2] },
+          { id: 'sc-' + Date.now() + 'b', title: 'The Big Idea', prompt: 'Smooth vertical reveal showing clean visual transformation in bright light', voiceover: 'FrameFlow lets you build and preview vertical reels from any device.', model: 'LTX-2.5', camera: 'Orbit Right', style: 'Minimalist Product', duration: 4, palette: PALETTES[1] },
+          { id: 'sc-' + Date.now() + 'c', title: 'Follow & Share', prompt: 'Warm sunset gradient with crisp centered call to action', voiceover: 'Export your reel as a real WebM video and share it anywhere.', model: 'Runway Gen-4.5', camera: 'Static Tripod', style: 'Cinematic Film', duration: 3, palette: PALETTES[0] },
+        ],
+      });
+      state.activeProjectId = id; selectedSceneIndex = 0; playhead = 0; isPlaying = false;
+      saveState(); renderAll();
+      document.querySelector('.tab-btn[data-tab="timeline"]').click();
     });
 
     document.getElementById('generateSceneBtn').addEventListener('click', () => {
@@ -787,6 +806,69 @@
       a.click(); URL.revokeObjectURL(url);
       const st = document.getElementById('exportStatus');
       st.textContent = 'Project blueprint JSON downloaded.'; st.classList.remove('hidden');
+    });
+
+    document.getElementById('recordReelBtn').addEventListener('click', () => {
+      const st = document.getElementById('exportStatus');
+      const btn = document.getElementById('recordReelBtn');
+      if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+        st.textContent = 'Your browser does not support WebM canvas recording. Try Chrome, Edge, or Firefox.';
+        st.classList.remove('hidden');
+        return;
+      }
+      const proj = getProject();
+      const total = getTotalDuration(proj);
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+      document.querySelector('.tab-btn[data-tab="timeline"]').click();
+      resizeCanvas();
+      playhead = 0;
+      isPlaying = false;
+      drawPreviewFrame();
+
+      let recorder;
+      try {
+        const stream = canvas.captureStream(30);
+        recorder = new MediaRecorder(stream, { mimeType: mime });
+      } catch (err) {
+        st.textContent = 'Could not start recording: ' + (err.message || err);
+        st.classList.remove('hidden');
+        return;
+      }
+
+      const chunks = [];
+      recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${proj.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'reel'}.webm`;
+        a.click();
+        URL.revokeObjectURL(url);
+        btn.disabled = false;
+        btn.textContent = 'Record & Download Reel (.webm)';
+        st.textContent = 'Real WebM video exported and downloaded!';
+        st.classList.remove('hidden');
+      };
+
+      btn.disabled = true;
+      btn.textContent = `Recording (${total}s)...`;
+      st.textContent = `Recording ${proj.aspectRatio} reel (${total}s)... please keep this tab open.`;
+      st.classList.remove('hidden');
+      recorder.start();
+
+      const startTime = performance.now();
+      function recordTick(now) {
+        playhead = Math.min(total, (now - startTime) / 1000);
+        document.getElementById('scrubber').value = playhead;
+        drawPreviewFrame();
+        if (playhead < total) {
+          requestAnimationFrame(recordTick);
+        } else {
+          setTimeout(() => recorder.stop(), 120);
+        }
+      }
+      requestAnimationFrame(recordTick);
     });
 
     renderAll();

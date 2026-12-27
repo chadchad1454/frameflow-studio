@@ -637,7 +637,14 @@
             if (a === 'down' && idx < proj.scenes.length - 1) { [proj.scenes[idx + 1], proj.scenes[idx]] = [proj.scenes[idx], proj.scenes[idx + 1]]; selectedSceneIndex = idx + 1; }
             saveState(); renderAll(); return;
           }
-          selectedSceneIndex = idx; renderStoryboard(); drawPreviewFrame();
+          selectedSceneIndex = idx;
+          let startAt = 0;
+          for (let j = 0; j < idx; j++) startAt += Number(proj.scenes[j].duration || 0);
+          playhead = startAt;
+          document.getElementById('scrubber').value = playhead;
+          renderStoryboard();
+          document.querySelector('.tab-btn[data-tab="timeline"]').click();
+          drawPreviewFrame();
         });
       });
     }

@@ -1061,20 +1061,148 @@
       document.getElementById('previewMeta').textContent = `${proj.aspectRatio} • ${playhead.toFixed(1)}s / ${total.toFixed(1)}s`;
       document.getElementById('timecode').textContent = `${String(Math.floor(playhead / 60)).padStart(2, '0')}:${(playhead % 60).toFixed(1).padStart(4, '0')}`;
     }
+    // Zero-cost browser Audio Engine (Web Audio music + transition SFX + SpeechSynthesis voiceover preview)
+    let audioCtx = null;
+    let musicTimer = null;
+    let masterGain = null;
+    let audioDest = null;
+    let lastSpokenSceneIdx = -1;
+
+    function stopStudioAudio() {
+      if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      lastSpokenSceneIdx = -1;
+    }
+
+    function playTransitionSfx() {
+      const proj = getProject();
+      if (!proj.sfxEnabled || !audioCtx || !masterGain) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.22, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(g); g.connect(masterGain);
+      osc.start(now); osc.stop(now + 0.18);
+    }
+
+    function speakSceneVoiceover(scene, idx) {
+      if (!('speechSynthesis' in window)) return;
+      if (idx === lastSpokenSceneIdx) return;
+      lastSpokenSceneIdx = idx;
+      if (!scene || !scene.voiceover) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(scene.voiceover);
+      u.rate = 1.04;
+      u.pitch = 1.0;
+      window.speechSynthesis.speak(u);
+    }
+
+    function startStudioAudio(forRecording) {
+      stopStudioAudio();
+      const proj = getProject();
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return null;
+      if (!audioCtx) audioCtx = new AudioCtor();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (masterGain) { try { masterGain.disconnect(); } catch {} }
+      masterGain = audioCtx.createGain();
+      const vol = proj.musicTrack === 'None' ? 0 : Math.max(0.05, (proj.musicVol || 45) / 100) * 0.28;
+      masterGain.gain.value = vol;
+      masterGain.connect(audioCtx.destination);
+      if (forRecording) {
+        audioDest = audioCtx.createMediaStreamDestination();
+        masterGain.connect(audioDest);
+      } else {
+        audioDest = null;
+      }
+
+      if (proj.musicTrack !== 'None') {
+        const isTech = proj.musicTrack.includes('Tech');
+        const isAcoustic = proj.musicTrack.includes('Acoustic');
+        const notes = isTech
+          ? [220, 261.63, 329.63, 392.00, 329.63, 261.63]
+          : isAcoustic
+            ? [196, 246.94, 293.66, 392.00]
+            : [261.63, 329.63, 392.00, 493.88];
+        const stepMs = isTech ? 260 : isAcoustic ? 560 : 620;
+        let step = 0;
+        const playBeat = () => {
+          if (!audioCtx || !masterGain) return;
+          const now = audioCtx.currentTime;
+          const freq = notes[step % notes.length];
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = isTech ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.32, now + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.001, now + stepMs / 1000 * 0.95);
+          osc.connect(g); g.connect(masterGain);
+          osc.start(now); osc.stop(now + stepMs / 1000);
+          if (isTech && step % 2 === 0) {
+            const kick = audioCtx.createOscillator();
+            const kg = audioCtx.createGain();
+            kick.type = 'sine';
+            kick.frequency.setValueAtTime(125, now);
+            kick.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+            kg.gain.setValueAtTime(0.45, now);
+            kg.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            kick.connect(kg); kg.connect(masterGain);
+            kick.start(now); kick.stop(now + 0.15);
+          }
+          step++;
+        };
+        playBeat();
+        musicTimer = setInterval(playBeat, stepMs);
+      }
+      return audioDest ? audioDest.stream : null;
+    }
+
     function stepPlayback(ts) {
       if (!isPlaying) return;
       if (!lastTick) lastTick = ts;
       playhead += (ts - lastTick) / 1000; lastTick = ts;
-      if (playhead >= getTotalDuration(getProject())) { playhead = 0; isPlaying = false; document.getElementById('playPauseBtn').textContent = 'Play'; }
+      if (playhead >= getTotalDuration(getProject())) {
+        playhead = 0; isPlaying = false;
+        document.getElementById('playPauseBtn').textContent = 'Play';
+        stopStudioAudio();
+      } else {
+        const cur = getSceneAtTime(playhead);
+        if (cur.index !== lastSpokenSceneIdx) {
+          playTransitionSfx();
+          speakSceneVoiceover(cur.scene, cur.index);
+        }
+      }
       document.getElementById('scrubber').value = playhead; drawPreviewFrame();
       if (isPlaying) rafId = requestAnimationFrame(stepPlayback);
     }
     document.getElementById('playPauseBtn').addEventListener('click', () => {
       isPlaying = !isPlaying; document.getElementById('playPauseBtn').textContent = isPlaying ? 'Pause' : 'Play';
-      if (isPlaying) { lastTick = 0; rafId = requestAnimationFrame(stepPlayback); } else if (rafId) cancelAnimationFrame(rafId);
+      if (isPlaying) {
+        startStudioAudio(false);
+        const cur = getSceneAtTime(playhead);
+        playTransitionSfx();
+        speakSceneVoiceover(cur.scene, cur.index);
+        lastTick = 0; rafId = requestAnimationFrame(stepPlayback);
+      } else {
+        stopStudioAudio();
+        if (rafId) cancelAnimationFrame(rafId);
+      }
     });
-    document.getElementById('restartBtn').addEventListener('click', () => { playhead = 0; document.getElementById('scrubber').value = 0; drawPreviewFrame(); });
-    document.getElementById('scrubber').addEventListener('input', (e) => { playhead = Number(e.target.value); drawPreviewFrame(); });
+    document.getElementById('restartBtn').addEventListener('click', () => {
+      playhead = 0; lastSpokenSceneIdx = -1;
+      document.getElementById('scrubber').value = 0;
+      if (isPlaying) { const cur = getSceneAtTime(0); speakSceneVoiceover(cur.scene, cur.index); }
+      drawPreviewFrame();
+    });
+    document.getElementById('scrubber').addEventListener('input', (e) => {
+      playhead = Number(e.target.value); lastSpokenSceneIdx = -1; drawPreviewFrame();
+    });
 
     const exportDialog = document.getElementById('exportDialog');
     document.getElementById('openExportBtn').addEventListener('click', () => {
@@ -1106,7 +1234,9 @@
       }
       const proj = getProject();
       const total = getTotalDuration(proj);
-      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+        ? 'video/webm;codecs=vp9,opus'
+        : MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
       document.querySelector('.tab-btn[data-tab="timeline"]').click();
       resizeCanvas();
       playhead = 0;
@@ -1114,10 +1244,16 @@
       drawPreviewFrame();
 
       let recorder;
+      let recSceneIdx = -1;
       try {
-        const stream = canvas.captureStream(30);
-        recorder = new MediaRecorder(stream, { mimeType: mime });
+        const videoStream = canvas.captureStream(30);
+        const audioStream = startStudioAudio(true);
+        const combinedTracks = [...videoStream.getVideoTracks()];
+        if (audioStream) combinedTracks.push(...audioStream.getAudioTracks());
+        const combined = new MediaStream(combinedTracks);
+        recorder = new MediaRecorder(combined, { mimeType: mime });
       } catch (err) {
+        stopStudioAudio();
         st.textContent = 'Could not start recording: ' + (err.message || err);
         st.classList.remove('hidden');
         return;
@@ -1126,6 +1262,7 @@
       const chunks = [];
       recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
       recorder.onstop = () => {
+        stopStudioAudio();
         const blob = new Blob(chunks, { type: 'video/webm' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1135,19 +1272,21 @@
         URL.revokeObjectURL(url);
         btn.disabled = false;
         btn.textContent = 'Record & Download Reel (.webm)';
-        st.textContent = 'Real WebM video exported and downloaded!';
+        st.textContent = 'Real WebM video with music & SFX downloaded!';
         st.classList.remove('hidden');
       };
 
       btn.disabled = true;
       btn.textContent = `Recording (${total}s)...`;
-      st.textContent = `Recording ${proj.aspectRatio} reel (${total}s)... please keep this tab open.`;
+      st.textContent = `Recording ${proj.aspectRatio} reel with music & SFX (${total}s)... keep this tab open.`;
       st.classList.remove('hidden');
       recorder.start();
 
       const startTime = performance.now();
       function recordTick(now) {
         playhead = Math.min(total, (now - startTime) / 1000);
+        const cur = getSceneAtTime(playhead);
+        if (cur.index !== recSceneIdx) { recSceneIdx = cur.index; playTransitionSfx(); }
         document.getElementById('scrubber').value = playhead;
         drawPreviewFrame();
         if (playhead < total) {
